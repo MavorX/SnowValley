@@ -1,0 +1,600 @@
+package snowvalley.ui;
+
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import java.util.concurrent.ExecutionException;
+
+import snowvalley.core.GameSession;
+import snowvalley.core.GameSession.Mode;
+import snowvalley.core.GameSession.Phase;
+import snowvalley.core.Journal;
+import snowvalley.core.PostRoute.Stop;
+import snowvalley.core.Question;
+import snowvalley.core.QuestionBank;
+import snowvalley.world.Region;
+
+/** 把鼠标、键盘和文本框转换为操作。规则只在核心模块中执行。 */
+@SuppressWarnings("serial") // 不序列化 Swing 组件，进度由 Journal 以文本保存。
+public final class GamePanel extends JPanel {
+    private enum Overlay { NONE, GUIDE, BOOK, REPLACE, LEAVE, ATLAS, BAG, SCORE, PAUSE, ALBUM }
+
+    private final Art art = new Art();
+    private final Pointers pointers = new Pointers(art);
+    private int pointer = -1;
+    private boolean pressed;
+    private final GameAudio audio = new GameAudio();
+    private final QuestionBank bank;
+    private final Journal journal;
+    private final Random random;
+    private final List<PaintKit.Hit> hits = new ArrayList<>();
+    private final QuizInput input = new QuizInput(this);
+    private final Set<Integer> held = new HashSet<>();
+    private final long start = System.nanoTime();
+    private final MotionClock timer = new MotionClock(this::tick);
+    private GameSession game;
+    private Expedition trip;
+    private Overlay overlay = Overlay.NONE;
+    private List<Question> round = new ArrayList<>();
+    private String notice = "";
+    private long noticeEnd;
+    private long beaconTime = -5000;
+    private String seals = "";
+    private boolean showSeals;
+    private String receipt = "";
+    private int tab;
+    private boolean closed, tracks, findingFuel, photoSeen;
+    private Overlay returnTo = Overlay.NONE;
+    private int mouseX = -1, mouseY = -1, page;
+
+    private SwingWorker<Void,Void> loading;
+    private String requested="";
+    private boolean ready;
+
+    public GamePanel(QuestionBank bank, Journal journal, Random random) {
+        this(bank,journal,random,false);
+    }
+
+    /** 桌面入口优先显示可点击的封面，嵌入面板的程序也可选择同步准备。 */
+    public GamePanel(QuestionBank bank, Journal journal, Random random, boolean showCoverFirst) {
+        PaintKit.loadType();
+        this.bank = bank;
+        this.journal = journal;
+        this.random = random;
+        setPreferredSize(new Dimension(1200, 800));
+        setBackground(new Color(0x263d50));
+        setLayout(null);
+        setFocusable(true);
+        setFocusTraversalKeysEnabled(false);
+        addComponentListener(new ComponentAdapter() {
+            @Override public void componentResized(ComponentEvent e) { layoutFields(); }
+        });
+        addFocusListener(new FocusAdapter() {
+            @Override public void focusLost(FocusEvent e) { held.clear(); }
+        });
+        addKeyListener(new KeyAdapter() {
+            @Override public void keyPressed(KeyEvent event) {
+                if (held.add(event.getKeyCode())) { key(event.getKeyCode()); }
+            }
+            @Override public void keyReleased(KeyEvent event) { held.remove(event.getKeyCode()); }
+        });
+        MouseAdapter mouse = new MouseAdapter() {
+            @Override public void mouseMoved(MouseEvent e) {
+                mouseX = (int) ((e.getX() - offsetX()) / scale());
+                mouseY = (int) ((e.getY() - offsetY()) / scale());
+                updatePointer();
+                if (!exploring()) { repaint(); }
+            }
+            @Override public void mouseEntered(MouseEvent e) { mouseMoved(e); }
+            @Override public void mouseDragged(MouseEvent e) { mouseMoved(e); }
+            @Override public void mouseExited(MouseEvent e) {
+                mouseX = mouseY = -1;
+                pressed = false;
+                updatePointer();
+                repaint();
+            }
+            @Override public void mouseReleased(MouseEvent e) {
+                pressed = false;
+                mouseMoved(e);
+                repaint();
+            }
+            @Override public void mousePressed(MouseEvent e) {
+                pressed = (e.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK) != 0;
+                mouseMoved(e);
+                String id = hitAt();
+                if (SwingUtilities.isLeftMouseButton(e) && !id.isEmpty()) {
+                    action(id);
+                } else if (SwingUtilities.isRightMouseButton(e) && id.startsWith("site")) {
+                    trip.scout(Integer.parseInt(id.substring(4)), now());
+                    repaint();
+                } else if (SwingUtilities.isRightMouseButton(e) && id.startsWith("pin")
+                        && overlay == Overlay.ATLAS && page == game.area()) {
+                    notice = trip.scout(Integer.parseInt(id.substring(3)), now());
+                    noticeEnd = now() + 2600;
+                    repaint();
+                }
+            }
+        };
+        addMouseMotionListener(mouse);
+        addMouseListener(mouse);
+        addMouseWheelListener(e -> {
+            if (exploring()) { trip.view.zoom(e.getWheelRotation()); repaint(); }
+        });
+        if (showCoverFirst) { prepareArt(false); }
+        else { art.prepare(); ready=true; }
+    }
+
+    private void prepareArt(boolean scenes) {
+        loading=new SwingWorker<Void,Void>() {
+            @Override protected Void doInBackground() {
+                if (scenes) { art.warmScenes(); }
+                else { art.prepare(); }
+                return null;
+            }
+            @Override protected void done() {
+                if (closed || isCancelled()) { return; }
+                try {
+                    get();
+                    if (!scenes) {
+                        ready=true;
+                        String next=requested;
+                        requested="";
+                        prepareArt(true);
+                        if (!next.isEmpty()) { action(next); }
+                    }
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    ready=false;
+                    requested="";
+                    notice="图片加载失败，请检查是否完整解压。";
+                    System.err.println(ex.getCause());
+                    home();
+                    noticeEnd=Long.MAX_VALUE;
+                }
+                repaint();
+            }
+        };
+        loading.execute();
+    }
+
+    public void startAnimation() {
+        journal.backgroundSaves();
+        timer.start();
+        focusInput();
+    }
+
+    public void close() {
+        if (closed) { return; }
+        closed=true;
+        if (loading!=null) { loading.cancel(true); }
+        timer.stop();
+        save();
+        audio.close();
+        journal.close();
+    }
+
+    private void save() {
+        if (trip != null) { trip.save(); }
+        else if (game != null) { journal.save(game); }
+    }
+
+    public java.awt.Image windowIcon() { return art.items[Art.STAR]; }
+    private long now() { return (System.nanoTime() - start) / 1_000_000L; }
+    private double scale() { return Math.max(0.01, Math.min(getWidth() / 1200.0, getHeight() / 800.0)); }
+    private int offsetX() { return (int) Math.round((getWidth() - 1200 * scale()) / 2); }
+    private int offsetY() { return (int) Math.round((getHeight() - 800 * scale()) / 2); }
+    private boolean exploring() { return trip != null && game.phase() == Phase.EXPLORE && overlay == Overlay.NONE; }
+
+    private void updatePointer() {
+        int next = pressed ? Pointers.HOLD : Pointers.kind(hitAt(), game);
+        if (next != pointer) {
+            pointer = next;
+            setCursor(pointers.get(next));
+        }
+    }
+
+    String hitAt() {
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            PaintKit.Hit hit = hits.get(i);
+            if (hit.bounds.contains(mouseX, mouseY)) { return hit.id; }
+        }
+        return "";
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.translate(offsetX(), offsetY());
+        g.scale(scale(), scale());
+        g.clipRect(0, 0, 1200, 800);
+        hits.clear();
+        PaintKit p = new PaintKit(g, art, now(), mouseX, mouseY, hits);
+        if (overlay == Overlay.NONE) {
+            if (game == null) {
+                Pages.title(p,journal,bank,audio.label(),!requested.isEmpty());
+            } else {
+                switch (game.phase()) {
+                    case END:
+                        if (showPhoto()) { StoryPages.photo(p); }
+                        else { Pages.results(p, game, journal); }
+                        break;
+                    case RELAY: StoryPages.relay(p, game); break;
+                    case LETTER: StoryPages.letter(p, game, p.time-beaconTime); break;
+                    case LOCK: StoryPages.lock(p, game, seals, showSeals); break;
+                    case EXPLORE:
+                        trip.view.soundOn = audio.enabled();
+                        trip.view.draw(p, game);
+                        break;
+                    default: QuizView.draw(p, game, input.selected); break;
+                }
+            }
+        } else {
+            switch (overlay) {
+                case ALBUM: StoryPages.photo(p); break;
+                case BOOK: Pages.book(p, journal, bank); break;
+                case GUIDE: TravelGuide.draw(p,page); break;
+                case LEAVE: case REPLACE: Pages.confirm(p, overlay == Overlay.REPLACE); break;
+                case BAG: Backpack.draw(p, game, tab, receipt); break;
+                case SCORE: Backpack.score(p, game); break;
+                case PAUSE: TravelPages.pause(p, audio.label()); break;
+                case ATLAS: TravelPages.atlas(p, game, page, tracks, findingFuel); break;
+                default: break;
+            }
+        }
+        if (p.time < noticeEnd) { p.center(notice, 600, 764, 17, PaintKit.RED, true); }
+        updatePointer();
+        pointers.snapshot(g,pointer,mouseX,mouseY);
+        g.dispose();
+    }
+
+    private boolean showPhoto() {
+        return game != null && game.won() && game.trail().photos() == 3 && !photoSeen;
+    }
+
+    private void key(int code) {
+        if (overlay != Overlay.NONE) {
+            if (overlay==Overlay.ALBUM && (code==KeyEvent.VK_ENTER || code==KeyEvent.VK_SPACE || code==KeyEvent.VK_ESCAPE)) {
+                action("back");
+            } else if (overlay==Overlay.GUIDE && code>=KeyEvent.VK_1 && code<=KeyEvent.VK_3) {
+                action("guide"+(code-KeyEvent.VK_1));
+            } else if (overlay==Overlay.GUIDE && (code==KeyEvent.VK_LEFT || code==KeyEvent.VK_RIGHT)) {
+                action("guide"+((page+(code==KeyEvent.VK_LEFT?2:1))%3));
+            } else if (overlay==Overlay.BAG && code>=KeyEvent.VK_1 && code<=KeyEvent.VK_3) {
+                action("bagTab"+(code-KeyEvent.VK_1));
+            } else if (overlay==Overlay.BAG && (code==KeyEvent.VK_LEFT || code==KeyEvent.VK_RIGHT)) {
+                action("bagTab"+((tab+(code==KeyEvent.VK_LEFT?2:1))%3));
+            } else if (overlay == Overlay.ATLAS && code >= KeyEvent.VK_1 && code <= KeyEvent.VK_3) {
+                action("area"+(code-KeyEvent.VK_1));
+            } else if (overlay==Overlay.ATLAS && page==game.area() && code==KeyEvent.VK_TAB) {
+                action("footprints");
+            } else if (overlay == Overlay.ATLAS && code == KeyEvent.VK_ENTER) { action("travel"); }
+            else if (overlay == Overlay.BAG && code == KeyEvent.VK_M) { action("atlas"); }
+            else if (overlay == Overlay.REPLACE || overlay == Overlay.LEAVE) {
+                if (code == KeyEvent.VK_ESCAPE) { action("back"); }
+                else if (code == KeyEvent.VK_ENTER) { action("confirm"); }
+            }
+            else if (overlay == Overlay.BAG && (code == KeyEvent.VK_H || code == KeyEvent.VK_R)) {
+                action(code == KeyEvent.VK_H ? "heal" : "rest");
+            } else if (code == KeyEvent.VK_ESCAPE || code == KeyEvent.VK_F1
+                    || (code == KeyEvent.VK_M && overlay == Overlay.ATLAS)
+                    || (code == KeyEvent.VK_B && overlay == Overlay.BAG)
+                    || (code == KeyEvent.VK_T && overlay == Overlay.SCORE)
+                    || (code == KeyEvent.VK_ENTER && overlay == Overlay.GUIDE)) {
+                action("back");
+            }
+            return;
+        }
+        if (showPhoto()) {
+            if (code==KeyEvent.VK_ESCAPE || code==KeyEvent.VK_ENTER || code==KeyEvent.VK_SPACE) { action("keepPhoto"); }
+            return;
+        }
+        if (code == KeyEvent.VK_F1) { action("help"); return; }
+        if (code == KeyEvent.VK_ESCAPE && exploring() && trip.view.showPlaces()) {
+            action("places");
+            return;
+        }
+        if (code == KeyEvent.VK_ESCAPE) { action(exploring() ? "pause" : "home"); return; }
+        if (game == null) {
+            if (code == KeyEvent.VK_ENTER || code == KeyEvent.VK_1) {
+                action(journal.resume() == null ? "new" : "resume");
+            } else if (code == KeyEvent.VK_2) { action("practice"); }
+            else if (code == KeyEvent.VK_3) { action("book"); }
+            return;
+        }
+        String command = JourneyKeys.action(game, code, input.isChoice());
+        if (!command.isEmpty()) { action(command); }
+    }
+
+    void action(String id) {
+        if (!ready && !"sound".equals(id)) {
+            if (noticeEnd!=Long.MAX_VALUE) { requested="home".equals(id) ? "" : id; }
+            repaint();
+            return;
+        }
+        if (id.startsWith("opt")) {
+            input.select(game.question(),id.charAt(3)-'0');
+        } else if (id.startsWith("guide")) {
+            page=id.charAt(5)-'0';
+            hits.clear();
+        } else if (id.startsWith("bagTab")) {
+            tab = id.charAt(6)-'0';
+            receipt = "";
+            hits.clear();
+        } else if (id.startsWith("chapter")) {
+            practice(Mode.PRACTICE, journal.chapter(id.charAt(7) - '0'));
+        } else if (id.startsWith("area")) {
+            page = id.charAt(4) - '0';
+            tracks = false;
+            findingFuel = false;
+            hits.clear();
+            noticeEnd=0;
+        } else if (id.startsWith("switch")) {
+            if (game.switchLamp(id.charAt(6)-'0')) {
+                if (!trip.completeAction(now())) { save(); }
+                else { prepareQuestion(); }
+                audio.play("coin");
+            }
+        } else if (id.startsWith("seal")) {
+            pickSeal(id.charAt(4));
+        } else if (id.startsWith("mapSpot")) {
+            if (overlay!=Overlay.ATLAS || page!=game.area()) { return; }
+            overlay(Overlay.NONE);
+            visitSite(Integer.parseInt(id.substring(7)));
+        } else if (id.startsWith("site")) {
+            visitSite(Integer.parseInt(id.substring(4)));
+        } else if (id.startsWith("pin")) {
+            if (page!=game.area()) { return; }
+            overlay(Overlay.NONE);
+            trip.revisit(Integer.parseInt(id.substring(3)),now());
+        } else {
+            command(id);
+        }
+        repaint();
+    }
+
+    /** 远处也可以先知道体力代价。只打开补给页，不自动回营或扣除材料。 */
+    private void visitSite(int local) {
+        if (!exploring() || local<0 || local>=Region.SITES) { return; }
+        int id=trip.player.region().id(local);
+        int cost=game.energyCost(id);
+        if (cost>game.player().energy()) {
+            tab=0;
+            receipt="探索"+SceneSites.name(id)+"需要 "+cost+" 点体力。可以免费回营，或返回雪地。";
+            overlay(Overlay.BAG);
+            return;
+        }
+        trip.walkToSite(local,now());
+        if (!exploring()) { prepareQuestion(); }
+    }
+
+    private void pickSeal(char digit) {
+        if (game.phase() != Phase.LOCK) { return; }
+        if (seals.indexOf(digit) >= 0) {
+            notice = "这枚邮印已经放好了。按退格键可撤回上一枚。";
+            noticeEnd = now() + 1800;
+            return;
+        }
+        noticeEnd = 0;
+        seals += digit;
+        if (seals.length() < 3) { audio.play("coin"); return; }
+        if (game.lightTower(seals)) {
+            beaconTime = now();
+            audio.play("star");
+            prepareQuestion();
+            save();
+        } else { audio.play("ice"); }
+        seals = "";
+    }
+
+    private void command(String id) {
+        switch (id) {
+            case "new":
+                if (journal.resume() != null) { overlay(Overlay.REPLACE); }
+                else { begin(journal.startAdventure(random.nextLong())); }
+                break;
+            case "resume": begin(journal.resume()); break;
+            case "practice": practice(Mode.PRACTICE, bank.questions()); break;
+            case "mistakes": practice(Mode.REVIEW, journal.mistakes()); break;
+            case "retry": practice(Mode.REVIEW, game.score().mistakes()); break;
+            case "book": overlay(Overlay.BOOK); break;
+            case "help": returnTo=overlay; page=0; overlay(Overlay.GUIDE); break;
+            case "back":
+                overlay(overlay==Overlay.GUIDE ? returnTo : Overlay.NONE);
+                returnTo=Overlay.NONE;
+                break;
+            case "sound": audio.toggle(); break;
+            case "home":
+                if (game != null && game.mode() != Mode.ADVENTURE && game.phase() != Phase.END) {
+                    overlay(Overlay.LEAVE);
+                } else { home(); }
+                break;
+            case "confirm":
+                if (overlay == Overlay.REPLACE) { begin(journal.startAdventure(random.nextLong())); }
+                else { home(); }
+                break;
+            case "again":
+                if (game.mode() == Mode.ADVENTURE) { begin(journal.startAdventure(random.nextLong())); }
+                else { practice(game.mode(), round); }
+                break;
+            case "pause": overlay(Overlay.PAUSE); break;
+            case "bag": tab=0; receipt=""; overlay(Overlay.BAG); break;
+            case "score": overlay(Overlay.SCORE); break;
+            case "savedAlbum": overlay(Overlay.ALBUM); break;
+            case "keepPhoto":
+                if (overlay == Overlay.ALBUM) { overlay(Overlay.NONE); }
+                else { photoSeen = true; hits.clear(); }
+                break;
+            case "album": photoSeen=false; hits.clear(); break;
+            case "resetLamps": game.resetLamps(); save(); hits.clear(); break;
+            case "footprints": tracks=!tracks; findingFuel=false; noticeEnd=0; hits.clear(); break;
+            case "atlas":
+                findingFuel = overlay == Overlay.BAG && tab == 0 && game.player().lifeGain() > 0
+                        && !game.player().canBrew();
+                tracks = findingFuel;
+                page = trip.player.region().index;
+                overlay(Overlay.ATLAS);
+                break;
+            case "travel": visitPage(); break;
+            case "accept": case "alt":
+                trip.accept(id.equals("alt"), now());
+                prepareQuestion();
+                break;
+            case "hint": showSeals = !showSeals; break;
+            case "erase":
+                if (!seals.isEmpty()) { seals = seals.substring(0, seals.length()-1); }
+                noticeEnd = 0;
+                break;
+            case "finish":
+                game.finishTrip();
+                overlay(Overlay.NONE);
+                save();
+                break;
+            case "places": trip.view.togglePlaces(); hits.clear(); break;
+            case "terrain": trip.goTo(trip.view.world(mouseX, mouseY), now()); break;
+            case "sniff": trip.sniff(now()); break;
+            case "scout": trip.scout(trip.player.closestSite(game, 81), now()); break;
+            case "dig":
+                trip.interact(now());
+                if (!exploring()) { prepareQuestion(); }
+                break;
+            case "rest": case "heal":
+                receipt = id.equals("rest") ? trip.rest(now()) : trip.heal(now());
+                tab=0;
+                hits.clear();
+                break;
+            case "submit": submit(input.answer()); break;
+            case "skip": submit("?"); break;
+            case "next": case "retryGate":
+                afterAnswer("retryGate".equals(id));
+                break;
+            default: break;
+        }
+    }
+
+    private void afterAnswer(boolean retry) {
+        boolean repeat=retry && game.needsPass() && !game.lastAnswer().correct() && game.player().life()>0;
+        game.continueAfterAnswer();
+        if (repeat && exploring()) {
+            // 仍在原地。GameSession 识别已挖过的关卡，不再扣体力或再发宝物。
+            trip.walkToSite(game.route().stop().id%Region.SITES,now());
+        } else if (trip==null || !trip.completeAction(now())) {
+            save();
+            if (exploring()) { trip.view.message(Expedition.named(game.message()),now()); }
+        }
+        prepareQuestion();
+    }
+
+    private void visitPage() {
+        if (!game.route().visited(page)) {
+            notice = game.route().barrier(page);
+            noticeEnd = now() + 2400;
+            return;
+        }
+        noticeEnd = 0;
+        overlay(Overlay.NONE);
+        if (page != trip.player.region().index) { trip.travel(page, now()); }
+    }
+
+    private void home() {
+        save();
+        game = null;
+        trip = null;
+        noticeEnd = 0;
+        prepareQuestion();
+        overlay(Overlay.NONE);
+    }
+
+    private void begin(GameSession session) {
+        game = session;
+        photoSeen = false;
+        if (game == null) { return; }
+        beaconTime = -5000;
+        trip = game.mode() == Mode.ADVENTURE ? new Expedition(game, journal, audio, now()) : null;
+        if (trip!=null) { trip.completeAction(now()); }
+        noticeEnd = 0;
+        overlay = Overlay.NONE;
+        prepareQuestion();
+        audio.play("coin");
+    }
+
+    private void practice(Mode mode, List<Question> questions) {
+        if (questions.isEmpty()) {
+            notice = "暂无可用题目，请检查题库或先去探险。";
+            noticeEnd = now() + 3000;
+            return;
+        }
+        round = new ArrayList<>(questions);
+        begin(new GameSession(mode, round, random));
+    }
+
+    private void overlay(Overlay next) {
+        overlay = next;
+        timer.reset();
+        noticeEnd = 0;
+        hits.clear();
+        if (trip != null) { trip.stop(); }
+        focusInput();
+    }
+
+    private void focusInput() { input.focus(overlay==Overlay.NONE); }
+
+    private void prepareQuestion() {
+        hits.clear();
+        seals="";
+        showSeals=false;
+        input.reset(game!=null && game.phase()==Phase.QUESTION ? game.question() : null);
+        layoutFields();
+        timer.reset();
+        focusInput();
+    }
+
+    private void layoutFields() { input.layout(scale(),offsetX(),offsetY()); }
+
+    private void submit(String answer) {
+        if (game.phase() != Phase.QUESTION) { return; }
+        game.submit(answer);
+        if (game.phase() == Phase.FEEDBACK) {
+            journal.record(game.lastAnswer());
+            save();
+            audio.play(game.lastAnswer().correct() ? "star" : game.lastAnswer().points > 0 ? "coin" : "ice");
+            prepareQuestion();
+        }
+    }
+
+    private void tick() {
+        if (closed) { return; }
+        boolean running = exploring();
+        double seconds = timer.elapsed(running);
+        if (running) {
+            trip.tick(now(), seconds, MotionClock.horizontal(held), MotionClock.vertical(held),
+                    held.contains(KeyEvent.VK_SHIFT));
+            if (!exploring()) { prepareQuestion(); }
+            repaint();
+        } else {
+            // 阅读信纸、答题和整理行囊时只响应输入。封面飘雪与灯塔闪光仍需连续刷新。
+            boolean animate=overlay==Overlay.NONE && (game==null ||
+                    (game.phase()==Phase.LETTER && game.route().stop()==Stop.BEACON));
+            if (noticeEnd!=0 && noticeEnd<=now()) { noticeEnd=0; repaint(); }
+            else if (animate) { repaint(); }
+        }
+    }
+}

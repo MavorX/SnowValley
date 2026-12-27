@@ -1,0 +1,14 @@
+/bin/
+/build/
+/out/
+/target/
+*.class
+*.jar
+*.log
+*.zip
+*.properties
+/.idea/
+/.vscode/
+*.iml
+.DS_Store
+Thumbs.db

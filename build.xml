@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="SnowValley" basedir="." default="verify">
+    <property name="out" location="build"/>
+    <property name="classes" location="${out}/classes"/>
+    <property name="tests" location="${out}/tests"/>
+    <property name="archive" location="${out}/SnowValley.jar"/>
+
+    <target name="compile">
+        <mkdir dir="${classes}"/>
+        <javac srcdir="src" destdir="${classes}" encoding="UTF-8" debug="true"
+               source="1.8" target="1.8" release="8" includeantruntime="false"/>
+        <copy todir="${classes}"><fileset dir="resources"/></copy>
+    </target>
+
+    <target name="jar" depends="compile">
+        <jar destfile="${archive}" basedir="${classes}">
+            <manifest><attribute name="Main-Class" value="snowvalley.ChristmasAdventure"/></manifest>
+        </jar>
+    </target>
+
+    <!-- 单文件 JAR 仍内嵌字库。免安装版把字体随应用放置，可在没有可写系统临时目录时直接读取。 -->
+    <target name="portable" depends="compile">
+        <mkdir dir="${out}/app"/>
+        <jar destfile="${out}/app/SnowValley.jar" basedir="${classes}" excludes="fonts/**">
+            <manifest>
+                <attribute name="Main-Class" value="snowvalley.ChristmasAdventure"/>
+                <attribute name="Class-Path" value="./"/>
+            </manifest>
+        </jar>
+        <copy todir="${out}/app/fonts"><fileset dir="resources/fonts"/></copy>
+    </target>
+
+    <target name="test" depends="jar">
+        <mkdir dir="${tests}"/>
+        <javac srcdir="test" destdir="${tests}" classpath="${archive}" encoding="UTF-8"
+               source="1.8" target="1.8" release="8" includeantruntime="false"/>
+        <java classname="snowvalley.core.RegressionTest" dir="${out}" fork="true" failonerror="true">
+            <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
+        </java>
+        <java classname="snowvalley.core.JournalTest" dir="${out}" fork="true" failonerror="true">
+            <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
+        </java>
+        <java classname="snowvalley.world.WorldTest" dir="${out}" fork="true" failonerror="true">
+            <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
+        </java>
+        <java classname="snowvalley.ui.ControlsTest" dir="${out}" fork="true" failonerror="true">
+            <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
+        </java>
+    </target>
+    <target name="verify" depends="test"/>
+    <target name="run" depends="jar"><java jar="${archive}" fork="true" failonerror="true"/></target>
+</project>

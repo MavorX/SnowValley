@@ -1,0 +1,59 @@
+package snowvalley;
+
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.Random;
+
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
+
+import snowvalley.console.ConsoleGame;
+import snowvalley.core.Journal;
+import snowvalley.core.QuestionBank;
+import snowvalley.ui.GamePanel;
+
+/** 图形版入口。传入 --console，或在无桌面环境下运行时，切换到文本版。 */
+public final class ChristmasAdventure {
+    private ChristmasAdventure() {
+    }
+
+    public static void main(String[] args) {
+        if ((args.length > 0 && "--console".equals(args[0])) || GraphicsEnvironment.isHeadless()) {
+            ConsoleGame.main(args);
+        } else {
+            SwingUtilities.invokeLater(ChristmasAdventure::openWindow);
+        }
+    }
+
+    private static void openWindow() {
+        QuestionBank bank = QuestionBank.load();
+        for (String warning : bank.warnings()) { System.err.println(warning); }
+        GamePanel panel;
+        try {
+            panel = new GamePanel(bank, Journal.open(bank), new Random(), true);
+        } catch (IllegalStateException ex) {
+            JOptionPane.showMessageDialog(null, ex.getMessage(), "雪谷寻星", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        JFrame frame = new JFrame("雪谷寻星  ·  平安夜的最后一封信");
+        frame.setIconImage(panel.windowIcon());
+        frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        frame.setContentPane(panel);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosing(WindowEvent e) { panel.close(); }
+        });
+        Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        double scale = Math.min(1, Math.min((screen.width - 44) / 1200.0, (screen.height - 67) / 800.0));
+        panel.setPreferredSize(new Dimension((int) (1200 * scale), (int) (800 * scale)));
+        frame.pack();
+        frame.setMinimumSize(new Dimension(Math.min(880, frame.getWidth()), Math.min(610, frame.getHeight())));
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+        panel.startAnimation();
+    }
+}
