@@ -25,7 +25,8 @@ final class Art {
     final BufferedImage[] items = new BufferedImage[16];
     final BufferedImage[] scout = new BufferedImage[32], fox = new BufferedImage[32];
     final BufferedImage[] cast = new BufferedImage[4];
-    final BufferedImage cover = load("aurora-cover");
+    final BufferedImage cover = load("dawn-echo");
+    final NorthArt northArt = new NorthArt();
     final BufferedImage emblem = resize(load("aurora-emblem"),256,256);
     final BufferedImage wordmark = trim(load("aurora-wordmark"), 160);
     final Scene letter = new Scene("letter"), album = new Scene("album");

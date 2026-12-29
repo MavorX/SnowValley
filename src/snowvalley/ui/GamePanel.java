@@ -36,7 +36,7 @@ import snowvalley.world.Region;
 /** 把鼠标、键盘和文本框转换为操作。规则只在核心模块中执行。 */
 @SuppressWarnings("serial") // 不序列化 Swing 组件，进度由 Journal 以文本保存。
 public final class GamePanel extends JPanel {
-    private enum Overlay { NONE, GUIDE, CARDS, BOOK, REPLACE, LEAVE, ATLAS, BAG, SCORE, PAUSE, ALBUM }
+    private enum Overlay { NONE, ARCHIVE, GUIDE, CARDS, BOOK, REPLACE, LEAVE, ATLAS, BAG, SCORE, PAUSE, ALBUM }
 
     private final Art art = new Art();
     private final Pointers pointers = new Pointers(art);
@@ -57,6 +57,7 @@ public final class GamePanel extends JPanel {
     private Expedition trip;
     private final SleighTrack sledTrack = new SleighTrack();
     private SleighJourney ride;
+    private NightWatch watch;
     private final Postcards cards;
     private int menuFocus=-1;
     private boolean switchingDisplay;
@@ -100,6 +101,7 @@ public final class GamePanel extends JPanel {
             @Override public void focusLost(FocusEvent e) {
                 held.clear();
                 if(ride!=null&&!switchingDisplay) {ride.lostFocus();repaint();}
+                if(watch!=null&&!switchingDisplay) {watch.lostFocus();hits.clear();repaint();}
             }
         });
         addKeyListener(new KeyAdapter() {
@@ -113,11 +115,13 @@ public final class GamePanel extends JPanel {
                 if(e.getID()==MouseEvent.MOUSE_MOVED)menuFocus=-1;
                 mouseX = (int) ((e.getX() - offsetX()) / scale());
                 mouseY = (int) ((e.getY() - offsetY()) / scale());
+                if(watch!=null&&(e.getID()==MouseEvent.MOUSE_MOVED||e.getID()==MouseEvent.MOUSE_DRAGGED))
+                    watch.pointer(mouseX,mouseY,e.getID()==MouseEvent.MOUSE_DRAGGED);
                 if(ride!=null && (e.getID()==MouseEvent.MOUSE_MOVED || e.getID()==MouseEvent.MOUSE_DRAGGED)) {
                     ride.pointer(mouseX,mouseY);
                 }
                 updatePointer();
-                if (!exploring() && !driving()) { repaint(); }
+                if (!exploring() && !driving() && (watch==null||!watch.playing())) { repaint(); }
             }
             @Override public void mouseEntered(MouseEvent e) { mouseMoved(e); }
             @Override public void mouseDragged(MouseEvent e) { mouseMoved(e); }
@@ -130,6 +134,7 @@ public final class GamePanel extends JPanel {
             }
             @Override public void mouseReleased(MouseEvent e) {
                 pressed = false;
+                if(watch!=null)watch.release();
                 mouseMoved(e);
                 repaint();
             }
@@ -137,7 +142,14 @@ public final class GamePanel extends JPanel {
                 pressed = (e.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK) != 0;
                 mouseMoved(e);
                 String id = hitAt();
-                if(driving() && SwingUtilities.isRightMouseButton(e)) {
+                if(watch!=null) {
+                    if("fullscreen".equals(id))action(id);
+                    else if(SwingUtilities.isLeftMouseButton(e)||SwingUtilities.isRightMouseButton(e)) {
+                        NightWatch.View previous=watch.view;
+                        watch.click(mouseX,mouseY,SwingUtilities.isRightMouseButton(e),id);
+                        afterWatch(previous);
+                    }
+                } else if(driving() && SwingUtilities.isRightMouseButton(e)) {
                     action("rideDash");
                 } else if(driving() && SwingUtilities.isLeftMouseButton(e) && id.isEmpty()) {
                     action("rideJump");
@@ -157,9 +169,10 @@ public final class GamePanel extends JPanel {
         addMouseMotionListener(mouse);
         addMouseListener(mouse);
         addMouseWheelListener(e -> {
-            if (exploring()) { trip.view.zoom(e.getWheelRotation()); repaint(); }
+            if(watch!=null){watch.adjust(-e.getWheelRotation());repaint();}
+            else if (exploring()) { trip.view.zoom(e.getWheelRotation()); repaint(); }
         });
-        if (showCoverFirst) { prepareRide();prepareArt(false); }
+        if (showCoverFirst) { prepareArt(false); }
         else { art.prepare(); ready=rideReady=true; }
     }
 
@@ -191,8 +204,12 @@ public final class GamePanel extends JPanel {
     private void prepareArt(boolean scenes) {
         loading=new SwingWorker<Void,Void>() {
             @Override protected Void doInBackground() {
-                if (scenes) { art.warmScenes(); }
-                else { art.prepare(); }
+                if (scenes) { art.northArt.opening(); }
+                else {
+                    art.prepare();
+                    art.northArt.prepare(art);
+                    art.northArt.land(new snowvalley.core.PassMap(0));
+                }
                 return null;
             }
             @Override protected void done() {
@@ -240,7 +257,8 @@ public final class GamePanel extends JPanel {
     }
 
     private void save() {
-        if (ride!=null) { ride.save(); }
+        if(watch!=null)watch.save();
+        else if (ride!=null) { ride.save(); }
         else if (trip != null) { trip.save(); }
         else if (game != null) { journal.save(game); }
     }
@@ -285,6 +303,7 @@ public final class GamePanel extends JPanel {
     }
 
     private Object pageIdentity() {
+        if(watch!=null)return watch.view;
         if(ride!=null)return ride.screen();
         if(overlay!=Overlay.NONE || game==null) { return overlay; }
         if(game.phase()==Phase.END && showPhoto()) { return Overlay.ALBUM; }
@@ -295,7 +314,9 @@ public final class GamePanel extends JPanel {
     private void drawScene(Graphics2D g,int wing) {
         hits.clear();
         PaintKit p = new PaintKit(g, art, now(), mouseX, mouseY, hits, wing);
-        if(ride!=null) {
+        if(watch!=null) {
+            watch.draw(p,display.fullscreen());
+        } else if(ride!=null) {
             ride.draw(p,display.fullscreen());
         } else if (overlay == Overlay.NONE) {
             if (game == null) {
@@ -320,6 +341,7 @@ public final class GamePanel extends JPanel {
         } else {
             switch (overlay) {
                 case ALBUM: StoryPages.photo(p); break;
+                case ARCHIVE: WatchPages.archive(p,journal); break;
                 case CARDS: cards.draw(p,false); break;
                 case BOOK: Pages.book(p, journal, bank); break;
                 case GUIDE: TravelGuide.draw(p,page); break;
@@ -345,13 +367,20 @@ public final class GamePanel extends JPanel {
 
     private void key(int code) {
         if(code==KeyEvent.VK_F11) { action("fullscreen"); return; }
+        if(watch!=null) {
+            NightWatch.View old=watch.view;
+            watch.key(code);
+            afterWatch(old);return;
+        }
         if(ride!=null) {
             String cmd=ride.key(code);
             if(!cmd.isEmpty())action(cmd);
             return;
         }
         if (overlay != Overlay.NONE) {
-            if(overlay==Overlay.CARDS && cards.key(code)) {
+            if(overlay==Overlay.ARCHIVE&&(code==KeyEvent.VK_1||code==KeyEvent.VK_ENTER)) {
+                action(journal.resume()==null?"new":"resume");
+            } else if(overlay==Overlay.CARDS && cards.key(code)) {
                 hits.clear();repaint();
             } else if(overlay==Overlay.CARDS && (code==KeyEvent.VK_ENTER||code==KeyEvent.VK_SPACE)) {
                 action("ride");
@@ -390,7 +419,7 @@ public final class GamePanel extends JPanel {
             if (code==KeyEvent.VK_ESCAPE || code==KeyEvent.VK_ENTER || code==KeyEvent.VK_SPACE) { action("keepPhoto"); }
             return;
         }
-        if (code == KeyEvent.VK_F1) { action("help"); return; }
+        if (code == KeyEvent.VK_F1) { action(game==null?"northHelp":"help"); return; }
         if (code == KeyEvent.VK_ESCAPE && exploring() && trip.view.showPlaces()) {
             action("places");
             return;
@@ -414,6 +443,16 @@ public final class GamePanel extends JPanel {
         if (!command.isEmpty()) { action(command); }
     }
 
+    private void afterWatch(NightWatch.View previous) {
+        if(watch.closed()) {
+            watch=null;hits.clear();held.clear();menuFocus=-1;
+            timer.reset();focusInput();
+        } else if(previous!=watch.view) {
+            hits.clear();timer.reset();
+        }
+        repaint();
+    }
+
     void action(String id) {
         if("fullscreen".equals(id)) {
             held.clear();
@@ -425,15 +464,25 @@ public final class GamePanel extends JPanel {
             repaint();
             return;
         }
+        if(watch!=null) {
+            NightWatch.View previous=watch.view;
+            watch.act(id);
+            afterWatch(previous);return;
+        }
         boolean needsRide="ride".equals(id);
         boolean useSled=needsRide||"cards".equals(id);
+        if(useSled&&!rideReady&&rideLoading==null)prepareRide();
         if(ride==null && !"sound".equals(id) && !(useSled?rideReady:ready)) {
             if (noticeEnd!=Long.MAX_VALUE) { requested="home".equals(id) ? "" : id; }
             repaint();
             return;
         }
         if(!"sound".equals(id)){requested="";menuFocus=-1;}
-        if(needsRide && ride==null && game==null) {
+        if(game==null&&ride==null&&("watch".equals(id)||"nights".equals(id)||"northHelp".equals(id))) {
+            hits.clear();overlay=Overlay.NONE;noticeEnd=0;
+            watch=new NightWatch(art,journal,audio,id);
+            timer.reset();focusInput();
+        } else if(needsRide && ride==null && game==null) {
             overlay=Overlay.NONE;
             ride=new SleighJourney(art,journal,audio,sledTrack);
             noticeEnd=0;timer.reset();hits.clear();
@@ -534,6 +583,7 @@ public final class GamePanel extends JPanel {
             case "practice": practice(Mode.PRACTICE, bank.questions()); break;
             case "mistakes": practice(Mode.REVIEW, journal.mistakes()); break;
             case "retry": practice(Mode.REVIEW, game.score().mistakes()); break;
+            case "archive":overlay(Overlay.ARCHIVE);break;
             case "cards":
                 art.sled.prepare();cards.open();overlay(Overlay.CARDS);break;
             case "book": overlay(Overlay.BOOK); break;
@@ -704,8 +754,14 @@ public final class GamePanel extends JPanel {
     private void tick() {
         if (closed) { return; }
         boolean running = exploring();
-        double seconds = timer.elapsed(running||driving(),driving());
-        if(ride!=null) {
+        boolean field=watch!=null&&watch.playing();
+        double seconds = timer.elapsed(running||driving()||field,driving()||field);
+        if(watch!=null) {
+            NightWatch.View before=watch.view;
+            watch.tick(seconds,held);
+            if(before!=watch.view)afterWatch(before);
+            else if(watch.animate()||turn.animating()||!watch.hint().isEmpty())repaint();
+        } else if(ride!=null) {
             boolean animated=ride.animated();
             SleighJourney.Screen before=ride.screen();
             ride.tick(seconds,held);

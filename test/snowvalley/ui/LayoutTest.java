@@ -75,19 +75,28 @@ public final class LayoutTest {
                 int w=bounds[0],h=bounds[1];
                 size(w,h);
                 snapshot("menu-"+w);
-                click("help",237,725);
+                click("northHelp",166,514);
+                click("back",1065,59);
+                click("nights",165,452);
+                click("choose2",190,410);
+                click("back",1065,59);
+                click("archive",165,574);
+                click("help",212,611);
                 click("guide0",506,105);
                 click("guide3",355,105);
                 click("back",1065,59);
-                click("cards",164,450);
+                click("cards",218,395);
                 click("card1",727,105);
                 click("card2",919,105);
                 click("back",1065,59);
-                click("ride",152,385);
+                click("archive",165,574);
+                click("ride",215,323);
                 click("rideHome",1065,59);
-                click("book",178,573);
+                click("archive",165,574);
+                click("book",215,467);
                 click("back",1065,59);
-                click("book",178,573);
+                click("archive",165,574);
+                click("book",215,467);
                 click("practice",990,663);
                 click("opt0",274,289);
                 click("home",1057,58);
@@ -95,7 +104,8 @@ public final class LayoutTest {
                 check(journal.answered()==0,"unsubmitted selection persisted");
             }
             size(1422,800);
-            click("book",164,573);
+            click("archive",164,573);
+            click("book",215,467);
             click("practice",990,663);
             int i=0;
             for(Question q:bank.questions()) {
@@ -128,7 +138,8 @@ public final class LayoutTest {
             }
             snapshot("grade");
             click("home",635,687);
-            click("new",157,513);
+            click("archive",164,573);
+            click("new",204,240);
             check(journal.resume()!=null,"start");
             click("atlas",1056,44);
             click("back",1066,57);

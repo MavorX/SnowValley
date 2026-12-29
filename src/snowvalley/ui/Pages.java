@@ -14,52 +14,36 @@ import snowvalley.core.PostRoute;
 import snowvalley.core.Question;
 import snowvalley.core.QuestionBank;
 import snowvalley.core.Score;
-import snowvalley.world.Region;
 
 /** 封面、邮路手记与结算。封面在其余图片加载完成前也能响应操作。 */
 final class Pages {
     private Pages() {}
 
     static String entry(Journal journal,int slot) {
-        return new String[]{"ride","cards",journal.resume()==null?"new":"resume","book"}[slot];
+        return new String[]{"watch","nights","northHelp","archive"}[slot];
     }
 
     static void title(PaintKit p,Journal journal,QuestionBank bank,String sound,boolean loading,int focus) {
         p.hits.clear();
         p.art.pages.draw(p,p.art.cover,2,Pages::coverArt);
         p.snow(64);
-        int sx=(int)(600+(1457-836)*800./941-(111-p.wing)*.30),sy=118;
-        int shine=(int)(13+10*Math.sin(p.time*.00165));
-        WinterLight.glow(p.g,sx,sy,55+shine,52+shine,true);
-        p.spark(sx,sy,shine,alpha(WHITE,178));
-        GameSession run=journal.resume();
         int start=p.left+79-(111-p.wing)/5;
-        p.hit("ride",762,290,405,420);
-        int y=387, step=63;
-        String[] labels={journal.hasRide()?"继续滑行":"雪橇送信","雪谷回信",run==null?"经典冒险":"续玩经典","驿站手记"};
+        p.hit("watch",743,176,463,526);
+        int y=392,step=62;
+        String[] labels={journal.hasNight()?"继续救援":"开始救援","选择夜巡","救援手册","往日旅程"};
         int selected=focus<0?0:focus;
         for(int i=0;i<labels.length;i++) {
-            if(p.hit(entry(journal,i),start+20,y+step*i-28,307,56)&&focus<0) { selected=i; }
+            if(p.hit(entry(journal,i),start+20,y+step*i-28,305,56)&&focus<0)selected=i;
         }
         for(int i=0;i<labels.length;i++) {
-            menuLine(p,start+31,y+step*i,i==0 && loading?"正在启程…":labels[i],i==selected);
+            menuLine(p,start+31,y+step*i,i==0&&loading?"正在启程…":labels[i],i==selected);
         }
-        if(run!=null) {
-            boolean restart=p.hit("new",start+255,y+step*2-22,128,44);
-            p.text("重新开始",start+260,y+step*2+6,16,restart?GOLD:INK,false);
-        }
-        if(journal.cardCount()>0)p.text(journal.cardCount()+" / 3",start+268,y+step+6,16,GOLD,false);
-        boolean classic=selected==2;
-        String info=classic?(run==null?"徒步寻宝，答题解谜":Region.ALL[run.area()].name+"   /   "+PictureClues.task(run)):
-                selected==1?"送达沿途的家书，收集三张明信片":
-                selected==3?"分站练习、谜题挑战与错题回顾":
-                journal.rideBest()>0?"最快  "+snowvalley.core.SleighRun.time(journal.rideTime())+
-                "    /    最高  "+journal.rideBest():"左右转向，越过雪坡，沿星光送信";
-        p.fit(info,start+50,646,387,16,MUTED,false);
+        String[] tips={"回到雪地里的足迹，和过去的自己一起救人","三场风雪，三种不同的归途","看懂回响、提灯、索道和狐狸的分工","经典冒险、雪橇送信与驿站手记"};
+        p.fit(tips[selected],start+42,650,412,17,INK,false);
         int x=start+17;
         utility(p,"sound",x,725,sound,sound.startsWith("关闭")?Glyph.SOUND:Glyph.SILENT);
-        utility(p,"help",x+162,725,"旅行指南",Glyph.COMPASS);
-        if(journal.hasAlbum()||journal.rideAlbum()) { utility(p,"savedAlbum",x+322,725,"珍藏合影",Glyph.PHOTO); }
+        if(journal.hasAlbum()||journal.rideAlbum())utility(p,"savedAlbum",x+166,725,"珍藏合影",Glyph.PHOTO);
+        else p.text("↑ ↓  选择      Enter  确认",x+151,730,15,MUTED,false);
         String note=bank.warnings().isEmpty()?journal.notice():bank.warnings().get(0);
         if(!note.isEmpty()) { p.fit(note,start,774,695,16,GOLD,false); }
     }
@@ -75,7 +59,7 @@ final class Pages {
         p.gem(center-162,110,3,GOLD,true);
         p.gem(center+162,110,3,GOLD,true);
         p.sprite(p.art.wordmark,center,217,431-(111-p.wing)/3);
-        p.brush("平安夜的最后一封信",center,320,23,WHITE);
+        p.brush("风  雪  回  响",center,318,25,WHITE);
     }
 
     private static void menuLine(PaintKit p,int x,int cy,String text,boolean current) {

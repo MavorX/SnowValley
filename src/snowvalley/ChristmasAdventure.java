@@ -40,7 +40,7 @@ public final class ChristmasAdventure {
             JOptionPane.showMessageDialog(null, ex.getMessage(), "雪谷寻星", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        JFrame frame = new JFrame("雪谷寻星  ·  平安夜的最后一封信");
+        JFrame frame = new JFrame("雪谷寻星  ·  风雪回响");
         frame.setIconImage(panel.windowIcon());
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         frame.setContentPane(panel);

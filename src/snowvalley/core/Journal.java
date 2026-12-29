@@ -105,6 +105,34 @@ public final class Journal implements AutoCloseable {
         flush();
     }
 
+    /** 只记操作与分支时刻，继续时重新演算同一场风雪，不保存也不信任结算事件。 */
+    public SnowMemory resumeNight() {
+        if(!hasNight())return null;
+        SnowMemory memory=SnowMemory.load(data.getProperty("watch.active"));
+        if(memory==null) {
+            data.remove("watch.active");
+            notice="这次夜巡的记录不完整，已保留以往的成绩。";
+        }
+        return memory;
+    }
+
+    public boolean hasNight(){return data.containsKey("watch.active");}
+    public int mostRescued(int mission){return count("watch.people."+mission);}
+    public int fastestNight(int mission){return count("watch.time."+mission);}
+
+    public void saveNight(SnowMemory memory) {
+        RescueNight run=memory.world();
+        if(run.over()) {
+            int mission=run.map.mission;
+            data.remove("watch.active");
+            if(run.saved()>mostRescued(mission))data.setProperty("watch.people."+mission,String.valueOf(run.saved()));
+            if(run.saved()==run.people.length&&(fastestNight(mission)==0||run.ticks()<fastestNight(mission))) {
+                data.setProperty("watch.time."+mission,String.valueOf(run.ticks()));
+            }
+        } else data.setProperty("watch.active",memory.save());
+        flush();
+    }
+
     /** 雪橇有自己的槽位，放弃本次滑行不会清空经典模式的投递、错题或珍藏。 */
     public void saveRide(SleighRun run) {
         if(run.finished()) {

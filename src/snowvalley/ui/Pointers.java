@@ -53,6 +53,7 @@ final class Pointers {
     }
 
     static int kind(String hit, GameSession game) {
+        if ("snow".equals(hit)||"mapLand".equals(hit))return ARROW;
         if (hit.isEmpty() || "terrain".equals(hit)) { return ARROW; }
         if ((hit.startsWith("site") || hit.startsWith("mapSpot")) && game != null) {
             int id = game.area()*12 + Integer.parseInt(hit.substring(hit.startsWith("site")?4:7));
