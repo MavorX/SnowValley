@@ -13,6 +13,7 @@ import java.awt.Shape;
 import java.awt.TexturePaint;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
+import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 
 /** 场景、前景、物件和拾取区域共用原画坐标。 */
@@ -115,6 +116,16 @@ final class PostInk implements AutoCloseable {
     void disk(int cx,int cy,int radius,Color ink) {
         g.setColor(ink);g.fillOval(cx-radius,cy-radius,radius*2,radius*2);
     }
+    void oval(double x,double y,double rx,double ry,Color ink) {
+        g.setColor(ink);g.fill(new Ellipse2D.Double(x-rx,y-ry,rx*2,ry*2));
+    }
+    void rim(double x,double y,double rx,double ry,double weight,Color ink) {
+        stroke(weight);g.setColor(ink);g.draw(new Ellipse2D.Double(x-rx,y-ry,rx*2,ry*2));
+    }
+    void paint(Shape shape,Color fill,Color edge,double weight) {
+        if (fill!=null) { g.setColor(fill);g.fill(shape); }
+        if (edge!=null) { stroke(weight);g.setColor(edge);g.draw(shape); }
+    }
     void poly(Color ink,int... points) {
         g.setColor(ink);g.fill(path(points));
     }
@@ -164,6 +175,12 @@ final class PostInk implements AutoCloseable {
         AffineTransform view=g.getTransform();
         double scale=Math.hypot(view.getScaleX(),view.getShearY());
         image(p.art.detailLevel(im,size*scale),x,y,w);
+    }
+    void shade(int index,int x,int y,int size,double opacity) {
+        BufferedImage im=art.shade(index);
+        int w=(int)Math.round(size*Math.min(1,im.getWidth()/(double)im.getHeight()));
+        Composite old=tint(opacity);
+        image(im,x,y,w);g.setComposite(old);
     }
     void dateMark(int x,int y,int diameter,int year,double angle,boolean waves) {
         AffineTransform save=g.getTransform();

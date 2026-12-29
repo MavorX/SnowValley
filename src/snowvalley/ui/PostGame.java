@@ -18,8 +18,11 @@ final class PostGame {
         COVER, RESET, ROOM, CHART, NOTES, MENU, LETTER, DIAL, PHONE, PHOTO, FATHER,
         DRAWER, DESK, CIRCULAR, SCOPE, BOOK, BOX, ORDER, CHILD, END
     }
-    enum Motion { STILL, WIND, TURN, DRAW, HIDE, DIVE, MARK, POST, UNFOLD, FLIP, WIPE, YEARS, GIVE }
+    enum Motion { STILL, LIFT, LASH, STRIKE, INSERT, UNHOOK, WIND, TURN, DRAW, HIDE, DIVE, MARK, POST, UNFOLD, FLIP, WIPE, YEARS, GIVE }
     final PostArt art=new PostArt();
+    final PostGrip grip=new PostGrip();
+    final PostRigging rig=new PostRigging();
+    final PostSkiff skiff=new PostSkiff();
     private final Journal journal;
     final boolean letterOnly;
     final GameAudio audio;
@@ -28,8 +31,8 @@ final class PostGame {
     Motion motion=Motion.STILL;
     boolean legacy, soundChosen, highlight, portraitBack, direct, full;
     long now, entered, started, duration, arrived, passage=-10000, flash=-10000,
-        warming=-10000, resonating=-10000, rising=-10000, lighting=-10000,
-        drawerAt=-10000, mailed=-10000, pickupAt=-10000, reading=-10000;
+        warming=-10000, resonating=-10000, rising=-10000,
+        serviceAt=-10000, mailed=-10000, pickupAt=-10000, reading=-10000;
     double mx,my,dx,dy,turn,dragDist,rub,pull,progress,split;
     private double yearStart;
     boolean moveForward;
@@ -38,13 +41,17 @@ final class PostGame {
     int pickupX,pickupY;
     private double unit=1,left,top,angle;
     private String pressed="";
-    private String speech="";
+    private String speech="",pickupMessage="";
     private long until;
     private int touchX,touchY;
-    boolean wet, drawer, drag, showIntro;
+    boolean drawer, drag, showIntro;
     private View notesBack=View.ROOM;
     private View menuBack=View.ROOM;
-    private boolean fadeToPast;
+    private boolean fadeToPast,sinking;
+    private static final int DIVE_MS=1050;
+    static final int WARMING_MS=1430;
+    // 水线从画面底部上行，约三分之二时通过提灯顶端。
+    private static final int LAMP_VISIBLE_MS=980;
     private final PostViews views=new PostViews();
     private final PostRooms rooms=new PostRooms();
     private final PostDetails details=new PostDetails();
@@ -97,7 +104,8 @@ final class PostGame {
         if (fresh||story==null) {
             story=new DeadLetter();
             showIntro=true;
-            pickupAt=passage=rising=resonating=lighting=warming=reading=drawerAt=-10000;
+            pickupAt=passage=rising=resonating=warming=reading=serviceAt=flash=mailed=-10000;
+            picked=null;
             drawer=false;
         }
         if (!soundChosen&&!audio.enabled()) { soundChosen=true;audio.toggle(); }
@@ -115,7 +123,7 @@ final class PostGame {
     }
 
     private void open(View next) {
-        cancel();
+        cancel();grip.clear();
         view=next;frame=0;focus=-1;entered=now;until=0;selected=null;
         direct=false;portraitBack=false;
         switch (next) {
@@ -130,7 +138,7 @@ final class PostGame {
     }
     private void arrive(Place place) {
         if (!story.go(place)) return;
-        open(View.ROOM);arrived=now;drawer=false;score();
+        open(View.ROOM);arrived=now;drawer=false;rig.tick(this);score();
         if(is(WOUND)) art.prefetch(story.background(is(WARM)),story.background(!is(WARM)));
         if (place==PIER||place==WOODS) audio.play("watch-wind");
         switch (place) {
@@ -150,12 +158,15 @@ final class PostGame {
         if (place==story.here()) { back();return; }
         if (place==BELOW) {
             if (view==View.CHART) open(View.ROOM);
-            audio.play("post-sink");art.prefetch("sunken");
-            moving(Motion.DIVE,1050);
+            art.prefetch("sunken");
+            int wait=(int)Math.max(0,rising+PostSkiff.LANDING_MS-now);
+            sinking=false;
+            moving(Motion.DIVE,DIVE_MS+wait);
+            if (wait>0) say("等船靠稳，就能上船了。",wait);
         } else {
             boolean surfacing=story.here()==BELOW;
             arrive(place);
-            if (surfacing) { passage=now;wet=false; }
+            if (surfacing) passage=now;
         }
     }
     private void notes() {
@@ -190,18 +201,42 @@ final class PostGame {
     void tick(long time) {
         now=time;
         if (busy()) {
-            progress=clamp((double)(time-started)/duration);
+            if (motion==Motion.DIVE) {
+                long remaining=duration-(time-started);
+                progress=clamp(1-remaining/(double)DIVE_MS);
+                if (remaining<=DIVE_MS&&!sinking) {sinking=true;audio.play("post-sink");}
+            } else progress=clamp((double)(time-started)/duration);
             if (motion==Motion.YEARS) split=yearStart+(moveForward?1-yearStart:-yearStart)*ease(progress);
-            if (motion==Motion.MARK&&progress>=.46&&story.date()!=year) {
+            if (motion==Motion.MARK&&progress>=PostGrip.IMPACT&&story.date()!=year) {
                 story.stamp(year);audio.play("post-punch");save();
             }
             if (progress>=1) finish();
         }
+        rig.tick(this);
     }
     private void finish() {
         Motion old=motion;
         motion=Motion.STILL;
         switch(old) {
+            case UNHOOK:takeGlass();break;
+            case LIFT:
+                open(View.ROOM);say(pickupMessage);break;
+            case LASH:
+                if (story.doEvent(TIED)) say("围巾系牢了。往下拉。");
+                break;
+            case STRIKE:
+                boolean had=is(BOAT);
+                if (story.doEvent(BELL)) {
+                    audio.play("post-bell");resonating=now;
+                    if (!had&&is(BOAT)) {rising=now;art.prefetch("sunken");}
+                    if (!is(BEAM)) say("钟响了。船没有来。灯塔还是黑的。");
+                    else if (!had) say("水底的船，正翻过来。");
+                    else say("有人在水下，敲了两声作为回答。");
+                }
+                break;
+            case INSERT:
+                if (story.doEvent(FITTED)) say("灯片嵌进去了。试试下面的红摇柄。");
+                break;
             case DRAW:
                 drawer=true;
                 if (story.seen(ORDER)) open(View.DESK);
@@ -231,11 +266,11 @@ final class PostGame {
                 }
                 break;
             case TURN:
-                story.doEvent(BEAM);lighting=now;audio.play("watch-echo");
+                story.doEvent(BEAM);audio.play("watch-echo");
                 say("红光扫过旧渡口。有条船，倒扣在水底。",4500);break;
             case DIVE:
                 if (is(WARM)) story.doEvent(WARM);
-                arrive(BELOW);passage=now;wet=true;
+                arrive(BELOW);passage=now;
                 say("水里的钟，也停在十点十分。",4200);break;
             case WIPE:discover();break;
             case MARK:
@@ -250,17 +285,26 @@ final class PostGame {
                 break;
             default:break;
         }
-        turn=pull=0;
+        turn=pull=0;grip.clear();
         save();
     }
+    private void takeGlass() {
+        take(FILTER,Item.GLASS,1264,309,"红玻璃边上刻着一座灯塔。");
+    }
+
     private void take(Event fact,Item item,int x,int y,String message) {
         if (!story.doEvent(fact)) return;
-        if (view!=View.ROOM) open(View.ROOM);
         picked=item;pickupAt=now;pickupX=x;pickupY=y;
-        selected=null;say(message);save();
+        selected=null;
+        if (view!=View.ROOM) {
+            pickupMessage=message;
+            moving(Motion.LIFT,440);
+        } else say(message);
+        save();
     }
 
     void cancel() {
+        if (!busy()&&drag&&!pressed.isEmpty()) grip.drop(this,pressed);
         pressed="";drag=false;dragDist=0;dx=dy=0;
         if (!busy()) {turn=pull=split=0;}
     }
@@ -285,31 +329,37 @@ final class PostGame {
         if ("crank".equals(pressed)||"wind".equals(pressed)) {
             double next=pointerAngle();
             double delta=Math.atan2(Math.sin(next-angle),Math.cos(next-angle));
-            turn=Math.max(-Math.PI,Math.min(Math.PI,turn+delta));
-            angle=next;
+            boolean key="wind".equals(pressed);
+            double r=Math.hypot(mx-(key?PostGrip.CLOCK_X:PostGrip.AXLE_X),my-(key?PostGrip.CLOCK_Y:PostGrip.AXLE_Y));
+            if (r>12) {
+                if (Double.isFinite(angle)) turn=Math.max(-TAU,Math.min(TAU,turn+delta));
+                angle=next;
+            } else angle=Double.NaN;
         } else if ("pull".equals(pressed)) pull=clamp(dy/88);
-        else if ("send".equals(pressed)) pull=clamp(-dy/235);
+        else if ("send".equals(pressed)) pull=clamp(-dy/286);
+        else if ("offer".equals(pressed)) pull=clamp(-dx/380);
     }
     private double lastX,lastY;
     /** 松手之后从最后的角度完成这一圈，不让手柄突然跳回起点。 */
-    double rotation() {
-        if (motion!=Motion.WIND&&motion!=Motion.TURN) return turn;
-        double fullTurn=turn<-.04?-TAU:TAU;
-        return turn+(fullTurn-turn)*ease(progress);
-    }
+    double rotation() { return grip.angle(this); }
     private double pointerAngle() {
-        return "wind".equals(pressed)?Math.atan2(my-611,mx-821):Math.atan2(my-725,mx-1021);
+        return PostGrip.polar("wind".equals(pressed),mx,my);
     }
     void press(String id,boolean right) {
         if (busy()) return;
         if (right) { back();return; }
+        grip.clear();
+        if (id.startsWith("carry")&&picked!=null&&id.equals("carry"+picked.name())) pickupAt=-10000;
         pressed=id;touchX=(int)mx;touchY=(int)my;
         drag=false;dragDist=0;turn=pull=0;
         lastX=mx;lastY=my;angle=pointerAngle();
+        if (("wind".equals(id)&&Math.hypot(mx-PostGrip.CLOCK_X,my-PostGrip.CLOCK_Y)<12)||
+                ("crank".equals(id)&&Math.hypot(mx-PostGrip.AXLE_X,my-PostGrip.AXLE_Y)<12)) angle=Double.NaN;
     }
     void release(String id) {
         if (pressed.isEmpty()||busy()) {cancel();return;}
         String from=pressed;
+        grip.drop(this,from);
         pressed="";
         if ("year".equals(from)) {
             if (!drag) split=0;
@@ -326,10 +376,15 @@ final class PostGame {
         } else if (drag) {
             // 拖回原位或中途松手时，不能再把同一次松手当成轻点。
             switch (from) {
-                case "send":if (pull>.54) act(from);break;
+                case "drawer":case "shut":
+                    if (drawer&&dy<-28) act("shut");
+                    else if (!drawer&&dy>28) act("drawer");
+                    break;
+                case "offer":if (pull>.67||"give".equals(id)) act("give");break;
+                case "send":if (pull>.46) act(from);break;
                 case "pull":if (pull>.34) act(from);break;
                 case "crank":case "wind":
-                    if (Math.abs(turn)>.7||dragDist>95) act(from);
+                    if (Math.abs(turn)>.7||(Math.abs(turn)>.30&&dragDist>95)) act(from);
                     break;
                 case "date79":case "date99":
                     if (PostDetails.onOrder(mx,my)) act(from);
@@ -425,11 +480,11 @@ final class PostGame {
                 if (++frame>=dialogue().length) back();else entered=now;
                 break;
             case "letter":open(View.LETTER);break;
-            case "breakSeal":moving(Motion.UNFOLD,490);break;
-            case "key":take(KEY,Item.KEY,846,592,"这把钥匙是给家里那座落地钟上弦的。");break;
+            case "breakSeal":moving(Motion.UNFOLD,780);break;
+            case "key":take(KEY,Item.KEY,724,620,"这把钥匙是给家里那座落地钟上弦的。");break;
             case "sort":story.doEvent(RACK);open(View.CIRCULAR);break;
             case "glasses":open(View.DRAWER);break;
-            case "specs":take(GLASSES,Item.SPECS,525,496,"镜腿上刻着两个字。梁舟。");break;
+            case "specs":take(GLASSES,Item.SPECS,534,496,"镜腿上刻着两个字。梁舟。");break;
             case "officeTime":say(is(WARM)?"晚上七点。再过三个多小时，整个湖区都会停电。":"十点十分。那天，整个湖区一起停了电。");break;
             case "drawer":
                 if (!drawer) moving(Motion.DRAW,405);
@@ -448,24 +503,17 @@ final class PostGame {
                 else if (has(Item.MITTEN)) say("她说，她在找爸爸。也许值班簿上有他的去向。");
                 else say("「我在找一只手套。你去过候船厅吗？」",4400);
                 break;
-            case "give":moving(Motion.GIVE,690);break;
+            case "offer":case "give":moving(Motion.GIVE,1640);break;
             case "lantern":say("那盏灯烧了一整夜。两只红靴子，排得整整齐齐。");break;
             case "tree":take(SCARF,Item.SCARF,610,457,"围巾上缝着我的名字。湿的。");break;
             case "prints":say("脚印从屋里出来，一直通到树下。没有回去的。");break;
             case "tie":
                 if (has(Item.SCARF)) {
-                    story.doEvent(TIED);say("围巾系牢了。往下拉。");flash=now;
+                    moving(Motion.LASH,415);
                 } else say("钟绳断了。白桦林里挂着一条长围巾。");
                 break;
             case "pull":
-                boolean had=is(BOAT);
-                if (story.doEvent(BELL)) {
-                    audio.play("post-bell");resonating=now;
-                    if (!had&&is(BOAT)) {rising=now;art.prefetch("sunken");}
-                    if (!is(BEAM)) say("钟响了。船没有来。灯塔还是黑的。");
-                    else if (!had) say("水底的船，正翻过来。");
-                    else say("有人在水下，敲了两声作为回答。");
-                }
+                if (is(TIED)) { rig.strike(grip);moving(Motion.STRIKE,195); }
                 break;
             case "jetty":say(is(BEAM)?"钟声能把倒影唤上岸。":"红灯引路，雾钟接船。这是渡口的老规矩。");break;
             case "hidden":say("船在水下。要让雾钟响起来。");break;
@@ -477,7 +525,10 @@ final class PostGame {
                 break;
             case "glass":
                 if (has(Item.GLASS)||is(FITTED)) say("提灯里只剩一圈旧铜。");
-                else if (is(WARM)) take(FILTER,Item.GLASS,1266,313,"红玻璃边上刻着一座灯塔。");
+                else if (is(WARM)) {
+                    long wait=warming+LAMP_VISIBLE_MS-now;
+                    if (wait>0) moving(Motion.UNHOOK,(int)wait);else takeGlass();
+                }
                 else say("灯罩碎了。照片上，这儿原先有块红玻璃。");
                 break;
             case "cups":say(is(WARM)?"他的茶不放糖。我的那杯有两块。":"另一只杯子留下的印子，怎么也擦不掉。");break;
@@ -487,7 +538,7 @@ final class PostGame {
             case "hearth":say(is(WARM)?"毛线手套烤在炉边，只有右手那只。":"灰里有半截烧焦的红线。");break;
             case "boots":say("八岁那年，我只穿这双红靴子。");break;
             case "fit":
-                if (has(Item.GLASS)) {story.doEvent(FITTED);flash=now;say("灯片嵌进去了。试试下面的红摇柄。");}
+                if (has(Item.GLASS)) moving(Motion.INSERT,435);
                 else if (!is(FITTED)) say("缺一片圆形红玻璃。老宅壁炉上有一盏同样的灯。");
                 else say(is(BEAM)?"灯镜正对着旧渡口。":"还得转动下面的摇柄。");
                 break;
@@ -499,14 +550,14 @@ final class PostGame {
                 say(is(BEAM)?"「收到红灯信号。请在旧渡口敲响雾钟。」":"「红灯引路，雾钟接船。再重复一遍……」",4800);break;
             case "scope":open(View.SCOPE);break;
             case "waterTime":changeYear(true);break;
-            case "mitten":take(MITTEN,Item.MITTEN,282,651,"这一只没掉进冰窟。她还在白桦林里找它。");break;
+            case "mitten":take(MITTEN,Item.MITTEN,256,679,"这一只没掉进冰窟。她还在白桦林里找它。");break;
             case "hat":say("一顶湿漉漉的帽子。方才还戴在他的头上。");break;
             case "man":
                 if (has(Item.SPECS)) story.doEvent(FACE);
                 if (is(FACE)) open(View.FATHER);
                 else say("他伸手推了推鼻梁上的空气。眼镜还在退信所的分信柜里。",4750);
                 break;
-            case "service":audio.play("post-bell");say("铃声散开。他的手指，落在值班簿上。");break;
+            case "service":serviceAt=now;audio.play("post-bell");say("铃声散开。他的手指，落在值班簿上。");break;
             case "stack":say("二十封退信。每年生日，他都给我写一封。");break;
             case "floor":story.doEvent(FLOOR);say("每一封的收件人，都是八岁的我。");break;
             case "underbox":say(is(WARM)?"邮筒里传来水声。":"投进这只邮筒的东西，只能寄到水下。岸边那只还在林子里。");break;
@@ -519,7 +570,8 @@ final class PostGame {
                 if (!has(Item.ORDER)) {say("柜里只有两枚日戳。应该还有一封没送出去的信。");break;}
                 year="date79".equals(id)?1979:1999;
                 if (story.date()==year) {say("信上的日期已经是 "+year+" 年了。");break;}
-                moving(Motion.MARK,760);break;
+                grip.previousDate=story.date();
+                moving(Motion.MARK,865);break;
             case "leaveDesk":open(View.ROOM);drawer=false;say("林中的红邮筒通往 "+story.date()+" 年。");break;
             case "mailbox":
                 if (!has(Item.ORDER)) say("投信口里有水声。底下似乎还有一只邮筒。");
@@ -575,6 +627,7 @@ final class PostGame {
     }
 
     void key(int key,String hot) {
+        if (motion==Motion.LIFT) finish();
         if (busy()) return;
         if (key==KeyEvent.VK_ESCAPE||key==KeyEvent.VK_BACK_SPACE) {back();return;}
         if (key==KeyEvent.VK_S) {sound();return;}
@@ -605,6 +658,7 @@ final class PostGame {
             else if (view==View.BOOK) act(!is(READ)?"smudge":is(ORDER)?"back":"collect");
             else if (view==View.BOX) act("send");
             else if (view==View.PHOTO) act("flip");
+            else if (view==View.CHILD) act("give");
             else if (view==View.NOTES) act("help");
             else if (!hot.isEmpty()) act(hot);
         }
@@ -621,7 +675,7 @@ final class PostGame {
                     rooms.draw(k,this);views.hud(k,this);break;
                 default:
                     details.draw(k,this);
-                    views.back(k,this);break;
+                    if (motion!=Motion.GIVE) views.back(k,this);break;
             }
             views.foreground(k,this);
             if (busy()) p.hits.clear();

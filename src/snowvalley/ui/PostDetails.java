@@ -11,6 +11,7 @@ import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 
 import snowvalley.core.DeadLetter.Item;
@@ -26,12 +27,15 @@ final class PostDetails {
         switch (a.view) {
             case CHILD:
                 k.base("child");
+                PostExchange.draw(k,a);
                 PostWeather.snow(k,0,0,W,H,55,3);
                 k.print("十 二 月 二 十 四 日",83,224,PaintKit.display(24),BRASS);
                 k.line(83,251,222,251,1.7,BRASS);
                 k.hand("「姐姐，你找到它了？」",83,352,33,BONE);
                 k.hand("「那我就不用去湖上了。」",83,422,33,BONE);
                 k.hand("她伸出冰凉的小手。",83,529,31,BONE);
+                if(a.motion==GIVE)break;
+                k.target("offer",1131,489,308,385,"递到她手里",false);
                 PostViews.button(k,"give","把手套还给她",217,673,34,true);
                 PostViews.button(k,"back","先收起来",217,769,28,true);
                 k.target("give",755,696,274,213,"把手套还给她",false);
@@ -44,7 +48,7 @@ final class PostDetails {
             case DRAWER: drawer(k,a);break;
             case CIRCULAR: circular(k);break;
             case DESK: case ORDER: date(k,a);break;
-            case BOX: mailbox(k,a);break;
+            case BOX: PostDesk.mailbox(k,a);break;
             case SCOPE: scope(k,a);break;
             default:break;
         }
@@ -80,23 +84,25 @@ final class PostDetails {
 
     private void letter(PostInk k,PostGame a) {
         k.base("desk");
-        boolean opening=a.motion==UNFOLD;
-        double t=opening?ease(a.progress):a.is(OPEN)?1:0;
-        if (t<1) {
-            AffineTransform save=k.g.getTransform();
-            k.g.rotate(-.045*(1-t),836,451);
-            int y=470+(int)(t*200),s=704-(int)(117*t);
-            Composite old=k.tint(1-t);
-            k.prop(PostArt.MAIL,836,y,s);
-            k.g.setComposite(old);k.g.setTransform(save);
+        double t=a.motion==UNFOLD?a.progress:a.is(OPEN)?1:0;
+        double hinge=PostGrip.part(t,.035,.48),out=PostGrip.part(t,.36,.96);
+        int y=272+(int)(out*914);
+        double flap=Math.cos(hinge*Math.PI);
+        // 信封背板和翻到背面的封舌始终在信纸后面。
+        if(t<1) {
+            k.poly(rgba(BLACK,152),480,y+13,1219,y+15,1222,y+470,482,y+466);
+            k.poly(PAPER,464,y,1205,y,1207,y+447,466,y+447);
+            k.outline(BLACK,4,464,y,1205,y,1207,y+447,466,y+447);
+            k.poly(new Color(0xc48246),471,y+5,1198,y+5,1184,y+411,480,y+411);
+            if (flap<0) flap(k,y,flap);
         }
-        if (t==0) {
-            k.tag("拆开火漆封口",836,813,PaintKit.handwriting(28));
-            k.target("breakSeal",465,200,750,570,"拆信",false);
-        } else {
+        if (t>0) {
             AffineTransform save=k.g.getTransform();
-            k.g.translate(0,280*(1-t));k.g.rotate(-.015,836,458);
-            Composite old=k.tint(t);
+            double extract=PostGrip.part(t,.22,.79),stretch=PostGrip.part(t,.53,.97);
+            k.g.translate(836,461+34*(1-extract)-54*Math.sin(extract*Math.PI));
+            k.g.rotate(-.022*(1-stretch));
+            k.g.scale(.773+.227*stretch,.643+.357*stretch);
+            k.g.translate(-836,-461);
             k.paper(391,112,892,664);
             k.hand("小禾，",486,238,42,INK);
             k.hand("你又嫌家里的钟吵，把它弄停了吧。",526,324,37,INK);
@@ -104,17 +110,56 @@ final class PostDetails {
             k.hand("湖上起雾，我就认你那一点红。",526,470,37,INK);
             k.hand("爸",1071,612,45,INK);
             k.hand("十二月二十四日",906,691,30,SEPIA);
-            k.g.setTransform(save);
+            k.line(400,510,1277,507,1.4,rgba(SEPIA,57));
+            k.line(400,511,1277,508,1.7,BONE);
+            k.dateMark(632,636,145,1979,-.24,false);
             if (!a.is(KEY)) {
-                boolean hot=k.target("key",555,486,334,260,"取走上弦钥匙",false);
-                k.g.rotate(1.05,724,620);
-                k.prop(PostArt.KEY,724,620,hot?242:225);
-                k.g.setTransform(save);
-            } else {
-                k.dateMark(632,636,153,1979,-.24,false);
+                boolean hot=t>=1&&k.target("key",555,486,334,260,"取走上弦钥匙",false);
+                PostItems.key(k,724,hot?614:620,225,1.05,hot?.4:0);
             }
-            k.g.setComposite(old);
+            k.g.setTransform(save);
         }
+        if(t<1) {
+            // 侧襟在纸页前，松开的火漆随封舌绕折线翻起。
+            k.poly(PAPER,465,y,841,y+238,1205,y,1207,y+448,466,y+448);
+            k.outline(BLACK,4.4,465,y,841,y+238,1205,y,1207,y+448,466,y+448);
+            k.poly(BONE,467,y+445,826,y+182,850,y+182,1204,y+445);
+            k.line(470,y+443,827,y+182,2.7,SEPIA);k.line(851,y+183,1203,y+442,2.7,SEPIA);
+            k.line(480,y+438,1190,y+439,1.6,rgba(SEPIA,96));
+            k.poly(RED,800,y+235,838,y+220,873,y+233,880,y+252,861,y+275,811,y+267,799,y+248);
+            k.poly(VERMILION,808,y+236,836,y+228,861,y+242,831,y+250);
+            if(flap>=0) flap(k,y,flap);
+        }
+        if(t==0) {
+            k.tag("拆开火漆封口",836,813,PaintKit.handwriting(28));
+            k.target("breakSeal",465,200,750,570,"拆信",false);
+        }
+    }
+
+    private static void flap(PostInk k,int y,double angle) {
+        int point=y+(int)(angle*235);
+        if(angle>0) k.poly(rgba(BLACK,108),466,y,1205,y,851,point+19,822,point+17);
+        k.poly(angle>=0?BONE:PAPER,465,y,1205,y,857,point,819,point);
+        k.outline(BLACK,4.3,465,y,1205,y,857,point,819,point);
+        k.line(485,y+3,1185,y+3,2.1,rgba(SEPIA,134));
+        if(angle<=.01)return;
+        AffineTransform tr=k.g.getTransform();k.g.translate(834,point);k.g.scale(1,angle);
+        k.oval(6,9,59,53,rgba(BLACK,148));
+        Path2D wax=new Path2D.Double();
+        for(int i=0;i<90;i++) {
+            double t=i*TAU/90,r=58+3*Math.sin(7*t)+2*Math.sin(3*t+1.2);
+            if(i==0)wax.moveTo(r,0);else wax.lineTo(r*Math.cos(t),r*Math.sin(t));
+        }
+        wax.closePath();k.paint(wax,VERMILION,BLACK,5);
+        k.disk(0,0,45,RED);k.ring(0,0,44,4,BLACK);
+        k.g.setColor(new Color(0xff8e4f));k.stroke(4.7);k.g.drawArc(-50,-51,102,101,64,91);
+        k.g.setColor(VERMILION);k.stroke(4.7);k.g.drawArc(-38,-38,76,76,224,94);
+        for(int i=0;i<3;i++){
+            k.g.rotate(Math.PI/3);k.line(0,-25,0,25,4,VERMILION);
+            k.line(-7,20,0,13,3.2,VERMILION);k.line(7,20,0,13,3.2,VERMILION);
+            k.line(-7,-20,0,-13,3.2,VERMILION);k.line(7,-20,0,-13,3.2,VERMILION);
+        }
+        k.g.setTransform(tr);
     }
 
     private void drawer(PostInk k,PostGame a) {
@@ -131,10 +176,7 @@ final class PostDetails {
             k.title("已  领",541,536,49,RED);
         } else {
             boolean hot=k.target("specs",324,346,447,314,"拿起眼镜",false);
-            AffineTransform save=k.g.getTransform();
-            k.g.rotate(-.15,534,496);
-            k.prop(PostArt.SPECS,534,496,hot?416:390);
-            k.g.setTransform(save);
+            PostItems.spectacles(k,534,hot?490:496,390,-.15,hot?.4:0);
         }
     }
 
@@ -155,9 +197,21 @@ final class PostDetails {
         double phase=a.motion==FLIP?ease(a.progress):0;
         boolean back=a.portraitBack^(phase>.5);
         AffineTransform save=k.g.getTransform();
-        k.g.translate(836,448);
-        k.g.scale(Math.max(.002,Math.abs(Math.cos(phase*Math.PI))),1);
-        k.g.rotate(back?.032:-.037);
+        double lift=Math.sin(phase*Math.PI);
+        double span=Math.abs(Math.cos(phase*Math.PI));
+        if(lift>0) {
+            int x=(int)(836+lift*83),h=(int)(455*span+23*lift);
+            k.poly(rgba(BLACK,129),x-h,129,x+h,137,x+h+17,791,x-h+18,809);
+        }
+        k.g.translate(836,448-31*lift);
+        k.g.rotate(-.032*lift);
+        if (lift>.01) {
+            int edge=(int)Math.round((back?-1:1)*455*span);
+            k.line(edge,-345,edge,345,5.8*lift,SEPIA);
+            k.line(edge-1,-344,edge-1,343,2.2*lift,PAPER);
+        }
+        k.g.scale(Math.max(.002,span)*(1+lift*.055),1+lift*.068);
+        k.g.rotate((back?.032:-.037)*(1-lift));
         k.paper(-455,-346,910,691);
         if (back) {
             k.hand("一九七九年，第一场雪。",-358,-191,37,SEPIA);
@@ -188,8 +242,8 @@ final class PostDetails {
         k.ring(cx,cy,346,2.3,SEPIA);
         k.ring(cx,cy,263,1.65,SEPIA);
         k.ring(cx,cy,254,.95,SEPIA);
-        boolean rotating=a.motion==WIND;
-        double f=rotating?ease(a.progress):0;
+        boolean ready=a.has(Item.KEY)||a.is(WOUND);
+        double f=ready?clamp(Math.abs(a.rotation())/TAU):0;
         double m=a.is(WARM)?7:10+1./6;
         double n=a.is(WARM)?10+1./6:7;
         double h=m+(n-m)*f;
@@ -197,16 +251,7 @@ final class PostDetails {
         clockHand(k,cx,cy,h*TAU/12,178,12);
         clockHand(k,cx,cy,(h%1)*TAU,308,8);
         k.disk(cx,cy,21,BLACK);k.disk(cx,cy,12,BRASS);k.disk(cx,cy,6,BLACK);
-        k.ring(cx,cy+154,18,6,SEPIA);
-        k.disk(cx,cy+154,15,BLACK);
-        k.poly(BRASS,cx-6,cy+148,cx+6,cy+148,cx+6,cy+160,cx-6,cy+160);
-        boolean ready=a.has(Item.KEY)||a.is(WOUND);
-        if (ready) {
-            double angle=a.rotation();
-            k.g.rotate(angle,cx,cy+154);
-            k.prop(PostArt.KEY,cx,cy+102,131);
-            k.g.setTransform(saved);
-        }
+        PostInstruments.windKey(k,a,ready);
         k.target("wind",484,127,692,673,ready?"转动钥匙":"看一看方孔",false);
         k.tag(!ready?"钟停了。方形的发条孔是空的。":a.is(WOUND)?
                 (a.is(WARM)?"转回一九九九年":"转回一九七九年"):"拖动或点击钥匙上弦",836,885,PaintKit.handwriting(28));
@@ -222,7 +267,7 @@ final class PostDetails {
     }
 
     private void scope(PostInk k,PostGame a) {
-        k.base(a.is(WARM)?"pier79":"pier");PostRooms.lake(k,a);
+        k.base(a.is(WARM)?"pier79":"pier");a.skiff.draw(k,a,a.is(WARM));
         k.g.setColor(new Color(0x101c19));
         java.awt.geom.Area mask=new java.awt.geom.Area(new java.awt.Rectangle(W,H));
         mask.subtract(new java.awt.geom.Area(new Ellipse2D.Double(858,48,812,812)));
@@ -283,28 +328,41 @@ final class PostDetails {
         }
     }
 
+    private void order(PostInk k,int date) {
+        k.paper(ORDER_PAPER.x,ORDER_PAPER.y,ORDER_PAPER.width,ORDER_PAPER.height);
+        k.title("停   航   单",836,255,51,INK);
+        k.line(522,296,1151,296,2.6,RED);k.line(522,302,1151,302,1,RED);
+        k.latin("No.  1224",1071,267,21,SEPIA);
+        k.hand("致　雪谷渡口　梁舟",540,378,34,INK);
+        k.hand("即刻封航，今夜不得离岸。",540,453,37,INK);
+        k.hand("雪谷渡运所",545,582,30,SEPIA);
+        k.hand("十二月二十四日",545,639,26,SEPIA);
+        if (date!=0) {
+            Shape clip=k.g.getClip();
+            k.g.clip(ORDER_PAPER);
+            k.dateMark(PostGrip.MARK_X,PostGrip.MARK_Y,207,date,-.19,true);
+            k.g.setClip(clip);
+        }
+        else {
+            k.ring(1039,583,91,1.5,rgba(SEPIA,120));
+            k.middle("日 戳",1039,593,26,rgba(SEPIA,181));
+        }
+    }
+
     private void date(PostInk k,PostGame a) {
         k.base("desk");
         boolean held=a.view==PostGame.View.ORDER;
         if (a.is(ORDER)) {
-            k.paper(ORDER_PAPER.x,ORDER_PAPER.y,ORDER_PAPER.width,ORDER_PAPER.height);
-            k.title("停   航   单",836,255,51,INK);
-            k.line(522,296,1151,296,2.6,RED);k.line(522,302,1151,302,1,RED);
-            k.latin("No.  1224",1071,267,21,SEPIA);
-            k.hand("致　雪谷渡口　梁舟",540,378,34,INK);
-            k.hand("即刻封航，今夜不得离岸。",540,453,37,INK);
-            k.hand("雪谷渡运所",545,582,30,SEPIA);
-            k.hand("十二月二十四日",545,639,26,SEPIA);
-            if (a.story.date()!=0) {
-                Shape clip=k.g.getClip();
-                k.g.clip(ORDER_PAPER);
-                k.dateMark(1039,582,207,a.story.date(),-.19,true);
-                k.g.setClip(clip);
+            boolean replacing=a.motion==MARK&&a.grip.previousDate!=0&&a.progress<PostGrip.IMPACT;
+            if (replacing) order(k,a.grip.previousDate);
+            AffineTransform sheet=k.g.getTransform();
+            if (replacing) {
+                double lift=1-PostGrip.part(a.progress,0,.39);
+                k.g.translate(-84*lift,815*lift);
+                k.g.rotate(-.089*lift,836,441);
             }
-            else {
-                k.ring(1039,583,91,1.5,rgba(SEPIA,120));
-                k.middle("日 戳",1039,593,26,rgba(SEPIA,181));
-            }
+            order(k,replacing?0:a.story.date());
+            k.g.setTransform(sheet);
         } else {
             k.paper(473,219,726,485);
             k.title("交 班 留 言",836,337,43,INK);
@@ -314,22 +372,7 @@ final class PostDetails {
         }
         if (held) { k.tag(a.story.date()==0?"还没有盖戳":"寄往 "+a.story.date()+" 年",836,828,PaintKit.handwriting(29));return; }
         boolean active=a.is(ORDER);
-        for (int year:new int[]{1979,1999}) {
-            int x=year==1979?280:1392;
-            String id=year==1979?"date79":"date99";
-            boolean hot=k.hit(id,x-129,208,257,531);
-            if (hot) k.describe(active?"盖上 "+year+" 年的邮戳":"查看日戳");
-            boolean press=a.down(id)&&a.drag;
-            int y=467-(hot?9:0);
-            double phase=a.motion==MARK&&year==a.year?Math.sin(Math.PI*a.progress):0;
-            k.latin(""+year,x,705,43,hot?BRASS:BONE);
-            if (a.story.date()==year) k.line(x-53,721,x+52,721,2.7,BRASS);
-            if (press) k.prop(PostArt.SEAL,(int)a.mx,(int)a.my-100,305);
-            else {
-                int px=lerp(x,1039,ease(phase)),py=lerp(y,481,ease(phase))-(int)(Math.sin(phase*Math.PI)*174);
-                k.prop(PostArt.SEAL,px,py,lerp(318,256,phase));
-            }
-        }
+        PostDesk.stands(k,a,active);
         if (active&&a.story.date()!=0) {
             PostViews.button(k,"leaveDesk","收好信，去投递",836,807,32,true);
         } else if (active) {
@@ -337,29 +380,4 @@ final class PostDetails {
         }
     }
 
-    private void mailbox(PostInk k,PostGame a) {
-        k.base("box");
-        int year=a.story.date();
-        double phase=a.motion==POST?ease(a.progress):0;
-        double lift=a.motion==POST?a.pull+(1-a.pull)*phase:a.pull;
-        Shape clip=k.g.getClip();
-        k.g.clipRect(491,431,693,508);
-        int y=(int)(536-172*lift-326*phase);
-        k.paper(540,y,592,291);
-        k.hand("雪谷渡口",585,y+81,29,SEPIA);
-        k.title("梁  舟   收",798,y+176,42,BLACK);
-        k.line(618,y+217,1064,y+217,1.7,SEPIA);
-        k.dateMark(1015,y+94,149,year,-.21,false);
-        k.g.setClip(clip);
-        if (phase>0) {
-            k.g.setColor(rgba(BLACK,(int)(phase*88)));k.g.fillRect(505,431,667,35);
-        }
-        if (a.motion!=POST) {
-            k.hit("send",481,360,697,483);
-            k.tag("把信推入投信口，寄往 "+year+" 年",836,881,PaintKit.handwriting(26));
-        } else if (phase>.63) {
-            k.g.setColor(rgba(BLACK,(int)(255*ease((phase-.63)/.37))));
-            k.g.fillRect(0,0,W,H);
-        }
-    }
 }

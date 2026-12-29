@@ -155,6 +155,7 @@ public final class PostControlsTest {
         check(game.is(RACK)&&game.is(LAMP),"letter rack and lamp");
         click("lamp drawer shut");
         check(!game.drawer&&!game.is(LAMP),"shut drawer and switch off");
+        checkSlide();
         click("drawer drawer date79 date99");
         check(game.story.date()==0,"cannot stamp before collecting the order");
         click("back shut visitPIER jetty tie");
@@ -222,6 +223,124 @@ public final class PostControlsTest {
         click("chart visitBELOW");
     }
 
+    private void checkSlide() {
+        press("drawer");moveBy(0,14);release();
+        check(!game.drawer,"short drawer drag returns");
+        tick(310);
+        check(game.grip.drawer(game)==0,"drawer at rest");
+        press("drawer");moveBy(0,41);
+        double open=game.grip.drawer(game);
+        check(open>.3&&open<.85,"drawer follows rails");
+        game.release(over());
+        check(game.motion==PostGame.Motion.DRAW&&game.grip.drawer(game)==open,"drawer continues from hand");
+        tick((int)game.duration+1);
+        check(game.drawer&&game.grip.drawer(game)==1,"drawer reached stop");
+        press("shut");moveBy(0,-48);release();
+        check(!game.drawer&&game.grip.drawer(game)==0,"push drawer back");
+    }
+
+    private void checkWind() {
+        returnToOrigin("wind",18,0);
+        press("wind");moveBy(0,-109);release();
+        check(!game.is(WOUND),"radial motion without torque");
+        press("wind");moveBy(143,152);
+        double angle=game.rotation();
+        game.release(over());
+        check(game.motion==PostGame.Motion.WIND&&game.rotation()==angle,"wind angle on release");
+        tick(280);
+        check(Math.abs(game.rotation())>Math.abs(angle),"clock turning");
+        tick((int)game.duration);
+    }
+
+    private void checkCrank() {
+        for (int i=0;i<=24;i++) {
+            double theta=PostInk.TAU*i/24;
+            double dx=(PostInstruments.crankX(theta)-PostGrip.AXLE_X)/PostGrip.CRANK_ASPECT;
+            double dy=PostInstruments.crankY(theta)-PostGrip.AXLE_Y;
+            check(Math.abs(Math.hypot(dx,dy)-71)<.0001,"fixed crank radius");
+        }
+        returnToOrigin("crank",0,15);
+        press("crank");moveBy(-105,45);
+        double opening=PostInstruments.aperture(game);
+        check(opening>0&&opening<1,"partial light while cranking");
+        game.release(over());
+        check(game.motion==PostGame.Motion.TURN&&PostInstruments.aperture(game)==opening,"continuous aperture");
+        tick((int)game.duration+1);
+        check(PostInstruments.aperture(game)==1,"beacon fully open");
+    }
+
+    private void checkRigAndSkiff() {
+        press("pull");moveBy(47,83);
+        check(Math.abs(game.rig.ringX-PostRigging.PIN_X)>1,"moving ring");
+        check(game.rig.longestLink()<1.001,"scarf not stretched by tug");
+        game.release(over());
+        check(!game.is(BOAT)&&game.motion==PostGame.Motion.STRIKE,"boat waits for hammer");
+        tick((int)game.duration+1);
+        check(game.is(BOAT),"boat summoned on impact");
+        press("boat");game.release(over());
+        check(game.motion==PostGame.Motion.DIVE,"buffer early boarding");
+        double pitch=game.rig.body;
+        for(int step:new int[]{35,64,88,149,196,67,195,53,142,95,114,67,115,223,146,201}) {
+            tick(step);
+            if(time-game.rising<1650) check(game.progress==0&&game.story.here()==PIER,"wait for hull to surface");
+            check(game.rig.longestLink()<1.001,"scarf length on uneven frames");
+            double radius=Math.hypot(game.rig.ringX-PostRigging.PIN_X,game.rig.ringY-PostRigging.PIN_Y);
+            check(radius>156&&radius<169.001,"hammer attached to hinge");
+            check(game.skiff.height()>56,"solid hull throughout roll");
+        }
+        check(Math.abs(game.rig.body)<Math.abs(pitch)*.1,"swing decays");
+        tick(2700);
+        double flotation=game.skiff.freeboard();
+        check(flotation>35&&flotation<game.skiff.height()-5,"hull crosses waterline");
+        check(game.skiff.waterline()>585&&game.story.here()==BELOW,"boat at landing before diving");
+        game.skiff.prepare(time,-10000);
+        check(game.skiff.freeboard()>35,"saved boat does not replay emergence");
+    }
+
+    private void checkImprint() {
+        press("date79");moveBy(548,46);
+        PostGrip.Seal held=game.grip.seal(game,1979);
+        game.release(over());
+        PostGrip.Seal released=game.grip.seal(game,1979);
+        check(held.x==released.x&&held.y==released.y&&held.z==released.z,"no jump at release");
+        tick((int)(game.duration*PostGrip.IMPACT));
+        check(game.story.date()==0,"paper unmarked before contact");
+        tick(20);
+        PostGrip.Seal pressed=game.grip.seal(game,1979);
+        check(pressed.x==PostGrip.MARK_X&&pressed.y==PostGrip.MARK_Y&&pressed.z==0&&pressed.pressure>.85,
+                "impression beneath stamp");
+        check(game.story.date()==1979,"stamp saved at contact");
+        tick((int)game.duration);
+    }
+
+    private void checkFeed() {
+        press("send");moveBy(0,-28);release();
+        check(!game.story.posted()&&game.grip.feed(game)>0,"short push springs back");
+        tick(320);
+        check(game.grip.feed(game)==0,"letter stays in guide");
+        press("send");moveBy(0,-155);
+        double inserted=game.grip.feed(game);
+        game.release(over());
+        check(game.motion==PostGame.Motion.POST&&game.grip.feed(game)==inserted,"mail continues from release");
+        tick(430);
+        check(game.grip.feed(game)>inserted&&!game.story.posted(),"feed before final commit");
+        tick((int)game.duration);
+    }
+
+    private void checkGift() {
+        press("offer");moveBy(-92,20);release();
+        check(!game.story.posted()&&game.has(DeadLetter.Item.MITTEN),"child waits for release");
+        tick(350);
+        check(PostExchange.reach(game)==0,"hand returns with glove");
+        press("offer");moveBy(-320,68);
+        double reach=PostExchange.reach(game);
+        game.release(over());
+        check(game.motion==PostGame.Motion.GIVE&&reach==PostExchange.reach(game),"handover from grip");
+        tick(960);
+        check(PostExchange.reach(game)==1&&!game.story.posted(),"child holding glove");
+        tick((int)game.duration);
+    }
+
     private void checkCoverage() {
         for (PostGame.View view:PostGame.View.values()) check(views.contains(view),"missing screen "+view);
         for (DeadLetter.Event event:DeadLetter.Event.values()) check(events.contains(event),"missing event "+event);
@@ -252,19 +371,23 @@ public final class PostControlsTest {
         check(game.portraitBack&&game.is(PORTRAIT),"photo back");
         key(KeyEvent.VK_SPACE);check(!game.portraitBack,"photo front");click("back");
         drag("carryKEY","dial");
-        returnToOrigin("wind",18,0);
-        press("wind");moveBy(143,152);release();
-        tick(1730);
+        checkWind();
+        press("glass");game.release(over());
+        check(!game.is(FILTER)&&game.busy(),"no pickup through the old year");
+        tick(600);
+        check(!game.is(FILTER),"wait for lamp to appear");
+        tick(1130);
+        check(game.has(DeadLetter.Item.GLASS),"buffered pickup completes");
         check(game.is(WARM),"clock switched");
         inspectShore();
         click("glass glass left");
         drag("carryGLASS","fit");
-        returnToOrigin("crank",0,15);
-        press("crank");moveBy(-105,45);release();
+        checkCrank();
         check(game.is(BEAM),"turn crank");
-        click("fit radio crank back scope visitPIER lantern hidden jetty pull");tick(2000);
+        click("fit radio crank back scope visitPIER lantern hidden jetty");
+        checkRigAndSkiff();
         check(game.is(BOAT),"current light summons boat");
-        click("boat");tick(1800);
+        tick(1800);
         check(game.story.here()==BELOW&&!game.is(WARM),"dive");
         inspectStation();
         drag("carrySPECS","man");
@@ -291,7 +414,7 @@ public final class PostControlsTest {
         check(game.story.date()==0,"dropped below paper");
         press("date99");moveBy(-420,33);key(KeyEvent.VK_ESCAPE);release();
         check(game.view==PostGame.View.DESK&&game.story.date()==0,"Esc cancels stamp without leaving desk");
-        press("date79");moveBy(548,46);release();
+        checkImprint();
         check(game.story.date()==1979,"dragging the date stamp");
         click("date99");
         returnToOrigin("date79",245,33);
@@ -299,16 +422,14 @@ public final class PostControlsTest {
         click("leaveDesk left mailbox");
         press("send");moveBy(0,-155);game.press("",true);release();
         check(game.view==PostGame.View.BOX&&!game.story.posted(),"right click cancels before release");
-        press("send");moveBy(0,-28);release();
-        check(!game.story.posted(),"short push does not send");
-        press("send");moveBy(0,-155);release();
+        checkFeed();
         check(game.story.posted()&&game.story.endingCode()==1999,"present");
         tick(5000);
         click("again date79 leaveDesk left mailbox send");tick(5000);
         check(game.ended(1979)&&game.ended(1999),"both stamps");
         click("again back left");
         drag("carryMITTEN","child");
-        click("back child give");tick(5200);
+        click("back child");checkGift();tick(5200);
         check(game.ended(0)&&game.story.endingCode()==0,"personal delivery");
         click("cover");
         game.key(KeyEvent.VK_H,"");click("help");
@@ -332,6 +453,7 @@ public final class PostControlsTest {
         click("pause cover legacy");
         check(game.legacy,"prior games reachable");
         checkCoverage();
+        System.out.println("POST CONTACT PASS  drawer / clock / gear / bell / hull / stamp / slot / handover");
         System.out.println("POST INPUT PASS  "+presses+" mouse gestures, two time layers, 3 endings, 4 aspect ratios");
     }
     public static void main(String[] args) throws Exception {

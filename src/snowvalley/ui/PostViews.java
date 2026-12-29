@@ -162,7 +162,14 @@ final class PostViews {
             }
         }
         if (a.is(BEAM)) { k.disk(1320,138,6,VERMILION);blink(k,1320,138,8,true); }
-        if (a.is(BOAT)) k.image(k.art.skiff(),1015,415+(int)(2*Math.sin(k.t*.003)),105);
+        if (a.is(BOAT)) {
+            // 纸面上只留航线和船记，湖上的实体船由渡口绘制。
+            for (int i=0;i<6;i++) k.line(1100+i*12,446+i*6,1106+i*12,449+i*6,2.8,RED);
+            k.poly(INK,991,419,1073,419,1053,434,1004,434);
+            k.line(996,422,1062,422,2.4,BRASS);
+            k.line(1030,418,1030,386,4,INK);
+            k.poly(RED,1032,388,1060,411,1032,411);
+        }
         k.title("湖 岸 邮 路",837,251,35,BONE);
         k.line(740,270,930,270,1.65,PAPER);
         k.latin(a.is(WARM)?"1 9 7 9":"1 9 9 9",836,308,23,BONE);
@@ -308,10 +315,7 @@ final class PostViews {
             k.poly(PAPER,x-43,y-42,x+42,y-43,x+43,y+41,x-43,y+42);
             k.outline(INK,2.3,x-43,y-42,x+42,y-43,x+43,y+41,x-43,y+42);
             k.outline((selected||hover)?RED:SEPIA,selected?3.2:1.2,x-37,y-36,x+36,y-37,x+37,y+35,x-37,y+36);
-            if (!a.drag||!a.down("carry"+item.name())) {
-                long age=a.now-a.pickupAt;
-                if (item!=a.picked||age>=680) k.prop(item.picture,x,y,64);
-            }
+            if (!PostItems.offSlot(a,item)) PostItems.hand(k,a,item,x,y,64,false);
             k.g.setTransform(save);
         }
         if (a.changing()) k.hover="";
@@ -337,21 +341,7 @@ final class PostViews {
     }
 
     void foreground(PostInk k,PostGame a) {
-        if (a.view==ROOM) {
-            int slot=0;
-            for (Item i:Item.values()) {
-                if (!a.has(i)) continue;
-                if (a.down("carry"+i.name())&&a.drag) {
-                    k.prop(i.picture,(int)a.mx,(int)a.my,106);
-                } else if (a.picked==i&&a.now-a.pickupAt<680) {
-                    double t=(a.now-a.pickupAt)/680.,f=ease(t);
-                    int x=lerp(a.pickupX,80+slot*98,f);
-                    int y=lerp(a.pickupY,873,f)-(int)(Math.sin(Math.PI*t)*153);
-                    k.prop(i.picture,x,y,lerp(139,64,f));
-                }
-                slot++;
-            }
-        }
+        PostItems.flying(k,a);
         if (!a.speech().isEmpty()&&!a.drag) {
             int y=(a.view==ROOM&&k.my>685&&k.mx>327&&k.mx<1350)?140:853;
             if (a.view==DESK) y=91;
@@ -366,7 +356,7 @@ final class PostViews {
         }
         if (a.view==ROOM) dive(k,a);
         if (a.motion==PostGame.Motion.GIVE) {
-            k.g.setColor(rgba(INK,(int)(ease(a.progress)*251)));k.g.fillRect(0,0,W,H);
+            k.g.setColor(rgba(INK,(int)(PostGrip.part(a.progress,.81,1)*255)));k.g.fillRect(0,0,W,H);
         }
     }
 }

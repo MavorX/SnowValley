@@ -19,7 +19,8 @@ final class PostArt {
         return t;
     });
     private BufferedImage[] items;
-    private BufferedImage boat, logo, paper, icon, mitten, photo;
+    private final BufferedImage[] shadows=new BufferedImage[7];
+    private BufferedImage logo, paper, icon, mitten, photo;
 
     PostArt() {
         plate("cover");
@@ -70,12 +71,18 @@ final class PostArt {
         return items[index];
     }
 
-    BufferedImage skiff() {
-        if (boat==null) {
-            BufferedImage image=Art.trim(Art.load("print/skiff"),180);
-            boat=Art.resize(image,680,(int)Math.round(680.0*image.getHeight()/image.getWidth()));
+    BufferedImage shade(int index) {
+        if (shadows[index]==null) {
+            BufferedImage source=item(index);
+            BufferedImage mask=new BufferedImage(source.getWidth(),source.getHeight(),BufferedImage.TYPE_INT_ARGB_PRE);
+            Graphics2D g=mask.createGraphics();
+            g.drawImage(source,0,0,null);
+            g.setComposite(java.awt.AlphaComposite.SrcIn);g.setColor(PostInk.BLACK);
+            g.fillRect(0,0,mask.getWidth(),mask.getHeight());
+            g.dispose();
+            shadows[index]=mask;
         }
-        return boat;
+        return shadows[index];
     }
 
     /** 同一张合影同时装进壁炉上的相框和可以翻转的照片。 */

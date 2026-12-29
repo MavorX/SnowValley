@@ -2,7 +2,6 @@ package snowvalley.ui;
 
 import static snowvalley.ui.PostInk.*;
 import static snowvalley.ui.PostWeather.*;
-import static snowvalley.ui.PostGame.Motion.*;
 import static snowvalley.core.DeadLetter.Event.*;
 import static snowvalley.core.DeadLetter.Place.*;
 
@@ -10,21 +9,106 @@ import java.awt.Color;
 import java.awt.Composite;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
-import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
-import java.awt.image.BufferedImage;
 
 import snowvalley.core.DeadLetter.Item;
 
 /** 环湖的六个现场。物体直接在原画中变化，所有出口仍然可用。 */
 final class PostRooms {
     private static final Color FIRE=new Color(0xf8962d), DAWN=new Color(0xffce63);
+    private static final Color LIGHT_WOOD=new Color(0xffdb77);
     private boolean past;
-    private static final Color CLOTH=new Color(0xe53015), THREAD=new Color(0xfd7140);
+
+    private static Path2D panes(int[] x,int[] y) {
+        Path2D panes=new Path2D.Double();
+        for(int i=0;i<x.length;i+=2)for(int j=0;j<y.length;j+=2) {
+            panes.append(new java.awt.Rectangle(x[i],y[j],x[i+1]-x[i],y[j+1]-y[j]),false);
+        }
+        return panes;
+    }
+    private static final Path2D OFFICE_GLASS=panes(new int[]{599,705,713,818,845,941,951,1048},
+            new int[]{174,258,267,348,363,525});
+    private static final Path2D HOUSE_GLASS=panes(new int[]{645,799,811,965},new int[]{135,303,318,496});
+    private static final Path2D TOWER_GLASS=panes(new int[]{58,128,153,255,272,365,398,494,511,604,
+            1106,1159,1172,1274,1304,1401,1417,1504,1534,1615},new int[]{149,253,271,431,445,558});
+    private static final Path2D STATION_GLASS=panes(new int[]{701,767,777,863,877,960,970,1041},
+            new int[]{227,300,315,526});
+
+    private void light(PostInk k,PostGame a) {
+        Shape save=k.g.getClip();
+        double t=ease((a.now-a.flash)/330.);
+        double power=a.is(LAMP)?t:1-t;
+        if(power>0) {
+            // 灯罩内沿和桌面反光分开，光不会涂在金属灯座和窗框上。
+            k.oval(1061,516,41,5,rgba(BRASS,(int)(195*power)));
+            k.oval(1059,517,32,3,rgba(BONE,(int)(255*power)));
+            k.g.clip(path(931,593,1066,593,1057,614,1102,623,1166,622,1187,624,1202,635,901,635,901,625,947,624));
+            k.oval(1010,607,146,22,rgba(LIGHT_WOOD,(int)(105*power)));
+            k.oval(1026,604,104,15,rgba(BONE,(int)(101*power)));
+            k.oval(1036,602,57,8,rgba(BONE,(int)(60*power)));
+            k.g.setClip(save);
+            k.line(1070,600,1090,601,2.8,rgba(BONE,(int)(179*power)));
+            k.line(946,635,1097,635,2,rgba(DAWN,(int)(166*power)));
+            for (int i=0;i<14;i++) {
+                double drift=(k.t*.00031+i*.437)%1;
+                int x=(int)(1027+i%5*14-23*drift+5*Math.sin(i+drift*4.5));
+                k.disk(x,(int)(585-drift*59),1+i%2,rgba(BONE,(int)(157*Math.sin(Math.PI*drift)*power)));
+            }
+        }
+        if (past) return;
+        if (power>0) {
+            Composite old=k.tint(power);
+            // 鱼影退去后，露出同一面墙的底色与门玻璃后的人影。
+            k.g.clip(path(1126,282,1315,282,1315,360,1170,360,1169,331,1126,317));
+            k.g.drawImage(k.art.plate("office"),1126,280,1316,365,1126,389,1316,474,null);
+            k.g.setClip(save);k.g.clipRect(1313,234,247,212);
+            k.g.drawImage(k.art.plate("office79"),0,0,W,H,null);
+            k.g.setComposite(old);k.g.setClip(save);
+        }
+        if (!a.is(LAMP)) {
+            k.disk(1435,316,4,BRASS);
+            k.disk(1435+(int)(Math.sin(k.t/1290.)*2),316,2,INK);
+            for (int i=0;i<3;i++) {
+                double lift=(k.t/42.+i*23)%74;
+                k.ring(1122+(int)(10*Math.sin(.06*lift+i)),288-(int)lift,3+i,
+                    1.35,rgba(INK,(int)(142*Math.sin(Math.PI*lift/74))));
+            }
+        }
+    }
+
+    private static void floatingMail(PostInk k) {
+        // 每封信都在自己的水层中侧倾、上浮，露出背面时只有封口可见。
+        for(int i=0;i<3;i++) {
+            double t=k.t*.001;
+            double flow=t*(.46+.07*i)+i*2.8;
+            double x=492+350*i+62*Math.sin(flow*.72+i);
+            double y=222+47*i+28*Math.sin(flow)+6*Math.cos(t*1.49);
+            double tilt=1.36*Math.sin(flow*.9)+.41;
+            double p=Math.cos(tilt),height=15*p;
+            AffineTransform tr=k.g.getTransform();
+            k.g.translate(x,y);
+            k.g.rotate(.16+.27*Math.sin(t*.67+i));
+            k.g.scale(.81+.17*i,.81+.17*i);
+            Color edge=rgba(INK,177),ivory=rgba(PAPER,135+i*21);
+            int l=(int)Math.round(height),r=(int)Math.round(14*Math.cos(tilt+.2));
+            k.poly(edge,-26,-l+2,26,-r+3,26,r+3,-26,l+2);
+            k.poly(ivory,-26,-l,26,-r,26,r,-26,l);
+            if(p>.1) {
+                k.line(-25,-l,1,l/4,1.35,edge);k.line(1,l/4,24,-r,1.35,edge);
+                k.oval(1,l*.24,4,Math.max(.8,4*p),rgba(RED,181));
+            } else if(p<-.1) {
+                k.line(-10,1,9,1,1.2,edge);
+            }
+            k.g.setTransform(tr);
+            double age=(t*.41+i*.75)%1;
+            k.ring((int)(x+17+age*15),(int)(y-9-age*60),2+i,1.05,rgba(BONE,(int)(144*(1-age))));
+        }
+    }
+
 
     void draw(PostInk k,PostGame a) {
         past=a.is(WARM);
-        boolean rewinding=a.story.here()==HOUSE&&a.now-a.warming<1430&&!a.changing();
+        boolean rewinding=a.story.here()==HOUSE&&a.now-a.warming<PostGame.WARMING_MS&&!a.changing();
         k.base(a.story.background(rewinding?a.warmBefore():past));
         scene(k,a);
         if (!a.changing()) return;
@@ -65,13 +149,14 @@ final class PostRooms {
     private void office(PostInk k,PostGame a) {
         Shape clip=k.g.getClip();
         k.g.clip(path(643,180,1029,180,1050,341,1029,515,637,515,656,345));
+        k.g.clip(OFFICE_GLASS);
         snow(k,638,179,404,334,43,2);
         if (a.is(BEAM)) {
             k.poly(rgba(VERMILION,95),1003,404,922,467,852,464);
             k.disk(1003,404,5,VERMILION);
             blink(k,1003,404,4,true);
         }
-        if (a.is(BOAT)) k.image(k.art.skiff(),909,480+(int)(2*Math.sin(k.t*.003)),63);
+        if (a.is(BOAT)) a.skiff.distant(k,a);
         k.g.setClip(clip);
         if (!a.is(CALL)) {
             double blink=Math.sin(k.t*.006);
@@ -95,60 +180,36 @@ final class PostRooms {
             k.outline(BLACK,2,775,586,835,602,926,583,939,619,795,622);
             k.disk(843,605,6,VERMILION);
         }
-        if (a.is(LAMP)) {
-            k.poly(rgba(DAWN,86),1022,513,1109,518,1187,614,944,614);
-            k.line(1023,513,1109,518,4,BONE);
-        }
-        if (!past) {
-            if (a.is(LAMP)) {
-                Composite old=k.tint(.89*ease((a.now-a.flash)/850.));
-                k.g.clipRect(1375,247,170,186);
-                k.g.drawImage(k.art.plate("office79"),0,0,W,H,null);
-                k.g.setComposite(old);k.g.setClip(clip);
-            } else {
-                double beat=Math.sin(k.t/1290.);
-                k.disk(1435,316,4,BRASS);
-                k.disk(1435+(int)(beat*2),316,2,INK);
-                for (int i=0;i<3;i++) {
-                    double lift=(k.t/42.+i*23)%74;
-                    k.ring(1122+(int)(10*Math.sin(.06*lift+i)),288-(int)lift,3+i,
-                        1.35,rgba(INK,(int)(142*Math.sin(Math.PI*lift/74))));
-                }
-            }
-        }
-        double pull=a.motion==DRAW?ease(a.progress):a.motion==HIDE?1-ease(a.progress):a.drawer?1:0;
-        if (pull>0) {
-            int h=(int)(pull*88);
-            k.poly(BLACK,609,658,1063,658,1079,714+h,591,714+h);
-            k.poly(new Color(0x784225),615,663,1057,663,1072,699+h,599,699+h);
-            k.line(610,662,595,699+h,5,BRASS);k.line(1061,662,1074,699+h,5,BRASS);
-            k.g.clipRect(611,664,452,h);
-            for (int x:new int[]{718,904}) {
-                k.prop(PostArt.SEAL,x,705,72);
-                k.latin(x==718?"1979":"1999",x+59,714,19,PAPER);
-            }
-            k.g.setClip(clip);
-            k.g.drawImage(k.art.plate(a.story.background(past)),606-h/5,658+h,1065+h/5,715+h,
-                606,658,1065,715,null);
-        }
+        light(k,a);
+        PostDesk.drawer(k,a,past);
         k.target("window",622,174,420,304,"看向湖面",a.highlight);
-        if (!past) k.target("shadow",1148,272,166,99,"鱼影",a.highlight);
         k.target("sort",85,209,328,354,"分信格里的红信",a.highlight);
         k.target("glasses",78,575,343,141,a.is(GLASSES)?"失物抽屉":"拉开分信柜",a.highlight);
         k.target("phone",501,495,166,124,a.is(CALL)?"拿起听筒":"接电话",a.highlight);
         k.target("letter",756,549,215,80,a.is(OPEN)?"再读一遍":"给小禾的信",a.highlight);
         k.target("lamp",1006,464,158,157,a.is(LAMP)?"关灯":"拉亮台灯",a.highlight);
         k.target("drawer",605,645,463,a.drawer?97:81,a.drawer?"查看日戳":"拉开书桌抽屉",a.highlight);
-        if (a.drawer) k.target("shut",583,742,508,64,"推回抽屉",a.highlight);
+        if (a.drawer) k.target("shut",583,743,508,78,"推回抽屉",a.highlight);
         k.target("visitPIER",1315,201,258,562,"推门去旧渡口",a.highlight);
+        if (!past) {
+            if(a.is(LAMP))k.target("shadow",1377,247,169,187,"门后的身影",a.highlight);
+            else k.target("shadow",1148,272,166,99,"鱼影",a.highlight);
+        }
         k.target("officeTime",1386,58,112,104,"挂钟",a.highlight);
         if (a.is(ORDER)&&!a.drawer&&a.story.date()==0) blink(k,835,683,7,false);
     }
 
     private void woods(PostInk k,PostGame a) {
         if (!a.is(SCARF)) {
-            scarf(k,608,344,1.08,0);
+            a.rig.tree(k,a,past);
             k.target("tree",556,310,170,357,"解下红围巾",a.highlight);
+        }
+        if (a.picked==Item.SCARF&&a.now-a.pickupAt<138) {
+            AffineTransform tr=k.g.getTransform();
+            double u=PostGrip.part(a.now-a.pickupAt,0,138);
+            k.g.translate(604,347+80*u);k.g.rotate(-u*.38);k.g.scale(1-.4*u,1-.82*u);k.g.translate(-604,-347);
+            a.rig.tree(k,a,past);
+            k.g.setTransform(tr);
         }
         if (past) steam(k,1454,96,30);
         snow(k,0,0,W,H,155,4);
@@ -159,64 +220,12 @@ final class PostRooms {
         else k.target("prints",878,571,387,336,"地上的脚印",a.highlight);
     }
 
-    /** 两股织带沿不同的曲线摆动。末端的旧黄条和线头在拖拽时随张力收紧。 */
-    private void scarf(PostInk k,int cx,int cy,double scale,double stretch) {
-        AffineTransform saved=k.g.getTransform();
-        k.g.translate(cx,cy);k.g.scale(scale,scale);
-        double sway=Math.sin(k.t*.0027)*8+Math.sin(k.t*.0041)*3;
-        for (int side=0;side<2;side++) {
-            int len=(side==0?187:251)+(int)(stretch*42);
-            int[] l=new int[len+1],r=new int[len+1];
-            Path2D body=new Path2D.Double();
-            for (int y=0;y<=len;y++) {
-                double f=(double)y/len;
-                double drift=sway*f*f+Math.sin(f*6.5+k.t*.0019)*11*f*(1-stretch);
-                double bend=(side==0?45:-24)*Math.pow(f,.7)*(1-.48*stretch);
-                int x=(int)(bend+drift);
-                int w=(int)(12+6*f+3*Math.sin(f*5.6));
-                l[y]=x-w;r[y]=x+w;
-                if (y==0) body.moveTo(l[y],y);else body.lineTo(l[y],y);
-            }
-            for (int y=len;y>=0;y--) body.lineTo(r[y],y);
-            body.closePath();k.g.setColor(side==1?CLOTH:RED);k.g.fill(body);
-            k.stroke(2.3);k.g.setColor(BLACK);k.g.draw(body);
-            Path2D fold=new Path2D.Double();
-            fold.moveTo(l[0],0);
-            for (int y=0;y<=len;y+=2) fold.lineTo(l[y]+3+7*Math.sin(y*.013),y);
-            for (int y=len;y>=0;y-=2) fold.lineTo(l[y],y);
-            k.g.setColor(rgba(RED,148));k.g.fill(fold);
-            for (int y=9;y<len-40;y+=15) k.line(r[y]-3,y,r[y+6]-3,y+6,1.2,rgba(THREAD,170));
-            for (int y:new int[]{len-28,len-16})
-                k.line(l[y]+1,y,r[y]-1,y-3,6,BRASS);
-            for (int x=l[len]+2;x<r[len];x+=4) {
-                int tail=x+(int)(4*Math.cos(x+k.t*.003));
-                k.line(x,len,tail,len+10+(x&7),3,BLACK);
-                k.line(x,len,tail,len+9+(x&7),1.8,CLOTH);
-            }
-        }
-        k.poly(RED,-19,-3,-14,-12,7,-15,20,-2,13,14,-5,17,-21,14);
-        k.outline(BLACK,2.2,-19,-3,-14,-12,7,-15,20,-2,13,14,-5,17,-21,14);
-        k.poly(CLOTH,-18,11,-11,-8,8,-11,15,-3,1,8);
-        k.g.setTransform(saved);
-    }
-
     private void pier(PostInk k,PostGame a) {
-        lake(k,a);
+        a.skiff.draw(k,a,past);
         if (!past) birds(k,514,129,636,5,.03);
-        if (a.is(TIED)) {
-            long elapsed=a.now-a.resonating;
-            double swing=elapsed>2400?0:Math.sin(elapsed*.015)*.28*Math.exp(-elapsed/840.);
-            AffineTransform saved=k.g.getTransform();
-            k.g.rotate(swing,466,488);
-            scarf(k,466,495,.92,a.pull);
-            k.g.setTransform(saved);
-            if (elapsed<3230) {
-                rings(k,836,582,591,elapsed/2200.,BONE);
-                rings(k,1343,565,252,(elapsed-520)/2160.,BONE);
-            }
-        }
+        a.rig.bell(k,a,past);
         snow(k,0,0,W,H,97,3);
-        k.target(a.is(TIED)?"pull":"tie",360,302,210,a.is(TIED)?441:216,
+        k.target(a.is(TIED)?"pull":"tie",350,302,232,a.is(TIED)?477:216,
             a.is(TIED)?"拉响雾钟":a.has(Item.SCARF)?"系上围巾":"检查雾钟",a.highlight);
         k.target("visitTOWER",1237,174,267,268,"上灯塔",a.highlight);
         k.target("jetty",651,532,370,303,"走到栈桥尽头",a.highlight);
@@ -224,41 +233,12 @@ final class PostRooms {
             k.target("lantern",555,590,196,225,"红靴子",a.highlight);
             blink(k,610,725,9,false);
         }
-        if (a.is(BEAM)) k.target(a.is(BOAT)?"boat":"hidden",1085,487,469,201,
+        if (a.is(BEAM)) k.target(a.is(BOAT)?"boat":"hidden",1075,485,492,208,
             a.is(BOAT)?"登上小船":"水底的船",a.highlight);
     }
 
-    static void lake(PostInk k,PostGame a) {
-        water(k,1076,475,509,221,47);water(k,222,458,354,153,29);
-        if (!a.is(BEAM)) return;
-        int shift=(int)(Math.sin(k.t*.0011)*13);
-        k.poly(rgba(VERMILION,52),1372,236,1496+shift,551,1100+shift,571);
-        k.poly(rgba(DAWN,72),1372,236,1431+shift,553,1212+shift,566);
-        k.line(1371,237,1100+shift,571,1.2,rgba(VERMILION,91));
-        k.line(1371,237,1496+shift,551,1.2,rgba(VERMILION,91));
-        k.disk(1371,235,9,VERMILION);blink(k,1371,235,10,true);
-        double up=a.is(BOAT)?ease((a.now-a.rising-240)/1290.):0;
-        int cx=1317+(int)(up*Math.sin(k.t*.0012)*5);
-        int y=(int)(615-up*64+4*Math.sin(k.t*.0022));
-        BufferedImage boat=k.art.skiff();
-        AffineTransform save=k.g.getTransform();
-        Composite old=k.tint(.63+.37*up);
-        k.g.translate(cx,y);k.g.rotate(.024*Math.cos(k.t*.003));
-        k.g.scale(1,-1+2*up);
-        k.image(boat,0,0,388);
-        k.g.setTransform(save);k.g.setComposite(old);
-        if (up>.66) {
-            old=k.tint(.23*up);
-            k.g.translate(cx,y+91);k.g.scale(1,-.84);
-            k.image(boat,0,0,385);
-            k.g.setTransform(save);k.g.setComposite(old);
-        }
-        water(k,1130,y+(up>.5?42:-32),368,79,34);
-        rings(k,cx,y+48,206,((k.t+247)%3800)/3090.,BONE);
-    }
-
     private void cottage(PostInk k,PostGame a) {
-        double t=(a.now-a.warming)/1430.;
+        double t=(a.now-a.warming)/(double)PostGame.WARMING_MS;
         boolean warm=past;
         if (a.changing()) t=1;
         if (t<1) {
@@ -270,6 +250,10 @@ final class PostRooms {
             k.g.setClip(clip);
         }
         k.g.drawImage(k.art.portrait(),1347,106,158,187,null);
+        k.poly(rgba(BONE,42),1348,107,1399,107,1348,182);
+        k.poly(rgba(BONE,31),1350,201,1415,107,1424,107,1350,213);
+        k.outline(BLACK,2.1,1346,105,1506,105,1506,294,1346,294);
+        k.line(1349,108,1504,108,3,rgba(BLACK,134));
         if (warm&&t>.6) {
             pendulum(k);
             steam(k,705,537,17);steam(k,817,535,14);
@@ -282,14 +266,10 @@ final class PostRooms {
                 int x=(int)(1303+(i*109%162)+8*Math.sin(k.t/490.+i*.8));
                 k.line(x,y,x-1,y-3,1.8,rgba(DAWN,(int)((1-age/148)*209)));
             }
-            if (a.is(FILTER)) {
-                Shape clip=k.g.getClip();
-                k.g.clip(new Ellipse2D.Double(1236,281,57,56));
-                k.g.drawImage(k.art.plate("cottage"),0,0,W,H,null);
-                k.g.setClip(clip);
-            }
+            PostInstruments.lantern(k,a);
         }
-        snow(k,642,140,312,316,23,2);
+        Shape window=k.g.getClip();k.g.clip(HOUSE_GLASS);
+        snow(k,642,140,312,316,23,2);k.g.setClip(window);
         k.target("dial",144,129,217,596,a.is(WOUND)?"拨动时间":"落地钟",a.highlight);
         k.target("picture",1328,85,208,231,"合影",a.highlight);
         k.target("glass",1196,197,126,177,warm&&!a.is(FILTER)?"取下红色灯片":"旧提灯",a.highlight);
@@ -302,100 +282,73 @@ final class PostRooms {
 
     private void pendulum(PostInk k) {
         Shape old=k.g.getClip();
-        k.g.clipRect(186,339,111,263);
-        k.g.setColor(new Color(k.art.plate("memory").getRGB(208,461)));
-        k.g.fillRect(209,338,66,231);
-        int x=243+(int)(20*Math.sin(k.t*Math.PI/950.));
-        int y=530-(x-243)*(x-243)/382;
-        k.line(243,339,x,y,5,new Color(0xe69635));
-        k.line(244,339,x+1,y,1.6,BRASS);
-        k.disk(x,y,29,new Color(0xe69635));
-        k.g.setColor(BRASS);k.g.fillArc(x-29,y-29,58,58,65,132);
+        k.g.clip(path(192,345,218,336,250,334,273,337,290,344,290,600,192,600));
+        k.g.setColor(new Color(0x021525));k.g.fillRect(190,334,103,275);
+        double theta=.085*Math.sin(k.t*Math.PI/950.);
+        int x=243+(int)Math.round(192*Math.sin(theta)),y=338+(int)Math.round(192*Math.cos(theta));
+        k.line(243,337,x,y,8,BLACK);k.line(243,337,x,y,5,new Color(0xe69635));
+        k.line(242,337,x-1,y,1.6,BRASS);
+        k.disk(x,y,29,new Color(0xe69635));k.ring(x,y,28,2.4,BRASS);
+        k.g.setColor(BRASS);k.g.fillArc(x-28,y-28,56,56,65,132);
+        k.ring(x,y,21,1.3,new Color(0xb5691a));
+        k.line(x-4,y+31,x+4,y+31,2.5,BRASS);
         k.g.setClip(old);
     }
 
     private void tower(PostInk k,PostGame a) {
-        boolean spinning=a.motion==TURN;
-        if (a.is(FITTED)) {
-            int extent=spinning?(int)(a.progress*105):a.is(BEAM)?105:0;
-            if (extent>0) {
-                k.poly(rgba(VERMILION,86),836,349,0,349+extent*2,0,349-extent*2);
-                k.poly(rgba(DAWN,100),836,349,0,349+extent,0,349-extent);
-            }
-            int size=148;
-            if (a.now-a.flash<380) size+=(int)(109*(1-ease((a.now-a.flash)/380.)));
-            AffineTransform transform=k.g.getTransform();
-            double rotation=a.rotation();
-            k.g.rotate(rotation,836,349);
-            k.prop(PostArt.GLASS,836,349,size);
-            k.g.setTransform(transform);
-            if (extent>0) {
-                double pulse=.82+.18*Math.sin(k.t*.004);
-                for (int r=1;r<6;r++) k.ring(836,349,56+20*r,3.3,rgba(VERMILION,(int)(104*pulse)));
-                k.disk(836,349,61,rgba(DAWN,(int)(97*pulse)));
-                blink(k,836,349,14,false);
-            }
-        }
-        crank(k,a.rotation());
+        PostInstruments.mechanism(k,a,past);
         if (a.is(RADIO)) blink(k,1440,515,6,true);
-        snow(k,47,169,499,349,34,2);snow(k,1114,196,519,277,40,2);
+        Shape window=k.g.getClip();k.g.clip(TOWER_GLASS);
+        snow(k,47,169,499,251,34,2);snow(k,1114,196,519,277,40,2);k.g.setClip(window);
         k.target("fit",609,182,450,338,a.is(FITTED)?"菲涅尔透镜":a.has(Item.GLASS)?"放入红色灯片":"空的灯镜",a.highlight);
-        k.target("crank",958,667,168,174,a.is(BEAM)?"查看光束尽头":"转动摇柄",a.highlight);
+        k.target("crank",951,628,201,205,a.is(BEAM)?"查看光束尽头":"转动摇柄",a.highlight);
         k.target("scope",171,389,215,393,"望远镜",a.highlight);
         k.target("radio",1314,463,183,106,"听收音机",a.highlight);
         k.target("visitPIER",1266,680,387,217,"下楼去渡口",a.highlight);
     }
 
-    /** 手柄单独画在主轴外端，拖动和自动补完旋转用同一个角度。 */
-    private void crank(PostInk k,double angle) {
-        int cx=1021,cy=725;
-        int x=cx-(int)(71*Math.sin(angle)),y=cy+(int)(71*Math.cos(angle));
-        k.line(cx,cy,x,y,21,BLACK);
-        k.line(cx,cy,x,y,14,RED);
-        k.line(cx-3,cy,x-3,y,6,VERMILION);
-        k.disk(cx,cy,14,BLACK);k.disk(cx,cy,11,VERMILION);k.disk(cx,cy,5,BRASS);
-        k.line(x,y,x+61,y+6,27,BLACK);
-        k.line(x,y,x+61,y+6,21,RED);
-        k.line(x,y-4,x+61,y+2,12,VERMILION);
-        k.line(x+10,y-6,x+39,y-3,2.7,BRASS);
-        k.disk(x+61,y+6,11,BLACK);k.disk(x+61,y+6,7,RED);k.disk(x+61,y+5,3,BRASS);
-    }
-
     private void below(PostInk k,PostGame a) {
-        // 表链在换年代时也沿着同一根挂钩悬下。
-        for (int x:new int[]{248,341}) {
-            k.line(x,0,x,x==248?64:42,2.2,BRASS);
-            k.line(x,x==248?132:159,x,x==248?182:191,2.2,BRASS);
-        }
         if (past) {
-            water(k,799,475,221,40,18);
-            steam(k,944,330,22);
+            // 沉没前从天花板吊下，沉没后挂在原画中的白桦枝上。
+            for (int x:new int[]{248,341}) {
+                int bottom=x==248?64:38;
+                for (int y=bottom-12;y>-12;y-=24) {
+                    k.rim(x,y,3.5,10.5,2.6,BRASS);
+                    k.line(x,y-6,x,y-20,2,BRASS);
+                }
+            }
+            Shape window=k.g.getClip();k.g.clip(STATION_GLASS);
+            water(k,799,488,221,38,18);
+            steam(k,944,324,22);k.g.setClip(window);
             if (!a.is(MITTEN)) {
-                AffineTransform hand=k.g.getTransform();
-                k.g.rotate(1.25,269,653);
-                k.prop(6,269,653,98);
-                k.g.setTransform(hand);
-                k.target("mitten",194,598,157,116,"红手套",a.highlight);
+                PostItems.glove(k,256,679,102,0);
+                k.target("mitten",184,611,171,111,"红手套",a.highlight);
             }
             k.target("hat",1077,490,151,84,"父亲的帽子",a.highlight);
         } else {
-        if (a.is(FACE)) {
-            k.line(1153,441,1159,445,2,BRASS);
-            k.line(1193,445,1199,441,2,BRASS);
-            k.line(1172,446,1180,446,2,BRASS);
-            k.ring(1165,446,8,2,BRASS);k.ring(1187,446,8,2,BRASS);
-            k.line(1186,447,1190,443,2,VERMILION);
+            if (a.is(FACE)) {
+                k.line(1153,441,1159,445,2,BRASS);
+                k.line(1193,445,1199,441,2,BRASS);
+                k.line(1172,446,1180,446,2,BRASS);
+                k.ring(1165,446,8,2,BRASS);k.ring(1187,446,8,2,BRASS);
+                k.line(1186,447,1190,443,2,VERMILION);
+            }
+            floatingMail(k);
+            bubbles(k,20,1580,52);water(k,32,9,1552,46,68);
         }
-        bubbles(k,20,1580,52);water(k,32,9,1552,46,68);
-        for (int i=0;i<3;i++) {
-            int x=(int)(325+(k.t*.018+i*271)%793);
-            int y=(int)(201+i*48+15*Math.sin(i+k.t*.0018));
-            AffineTransform tr=k.g.getTransform();
-            k.g.rotate(.32*Math.sin(k.t*.001+i),x,y);
-            Composite old=k.tint(.53);
-            k.prop(PostArt.MAIL,x,y,42+i*12);
-            k.g.setComposite(old);k.g.setTransform(tr);
-        }
+        long elapsed=a.now-a.serviceAt;
+        if(elapsed<860) {
+            int push=(int)Math.round(9*Math.sin(Math.PI*PostInk.clamp(elapsed/183.)));
+            String plate=past?"dry":"sunken";
+            k.g.drawImage(k.art.plate(plate),984,564,1005,586,961,564,982,586,null);
+            k.line(995,584,995,575+push,6,BRASS);
+            k.oval(995,574+push,8,6,BLACK);k.oval(995,574+push,7,5,BRASS);
+            k.oval(993,572+push,3,1.6,BONE);
+            double pulse=(1-elapsed/860.)*Math.sin(elapsed*.043);
+            for(int d:new int[]{-1,1}) {
+                int x=995+d*45;
+                k.line(x,598,x+d*(int)(pulse*10),593,2.1,rgba(BRASS,(int)(190*Math.abs(pulse))));
+            }
         }
         k.target("waterTime",184,143,181,184,past?"回到水下":"拨回候船厅沉没前",a.highlight);
         k.target("underbox",496,449,152,351,"另一个邮筒",a.highlight);
