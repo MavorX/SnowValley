@@ -33,6 +33,7 @@ public final class ControlsTest {
     private ControlsTest(QuestionBank bank, Path path) {
         journal = new Journal(bank.questions(), path);
         panel = new GamePanel(bank, journal, new Random(5));
+        panel.action("legacy");
         panel.setSize(1200, 800);
         panel.doLayout();
     }

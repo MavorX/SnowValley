@@ -66,6 +66,13 @@ public final class Journal implements AutoCloseable {
         return new Journal(bank.questions(), dir.resolve("snowtrail.properties"));
     }
 
+    /** 独立发行的故事没有题库，使用单独的存档。 */
+    public static Journal openLetter() {
+        Path dir=Paths.get(System.getProperty("snow.home",
+                Paths.get(System.getProperty("user.home"),".snowvalley").toString()));
+        return new Journal(java.util.Collections.emptyList(),dir.resolve("deadletter.properties"));
+    }
+
     public GameSession startAdventure(long seed) {
         clearRun();
         data.setProperty("run.seed", Long.toString(seed));
@@ -102,6 +109,29 @@ public final class Journal implements AutoCloseable {
                 }
             }
         }
+        flush();
+    }
+
+    public DeadLetter letter() {
+        String current=data.getProperty("post.current");
+        DeadLetter letter=DeadLetter.decode(current);
+        if (current!=null&&letter==null) {
+            data.remove("post.current");
+            notice="退信所的现场记录不完整，已保留读过的结局。";
+        }
+        return letter;
+    }
+
+    public boolean readEnding(int year) {
+        return "1".equals(data.getProperty("post.ending."+year));
+    }
+
+    public void saveLetter(DeadLetter letter) {
+        if (letter==null) return;
+        String encoded=letter.encode();
+        if (encoded.equals(data.getProperty("post.current"))) return;
+        data.setProperty("post.current",encoded);
+        if (letter.posted()) data.setProperty("post.ending."+letter.endingCode(),"1");
         flush();
     }
 

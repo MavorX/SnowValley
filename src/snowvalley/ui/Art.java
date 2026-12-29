@@ -25,10 +25,9 @@ final class Art {
     final BufferedImage[] items = new BufferedImage[16];
     final BufferedImage[] scout = new BufferedImage[32], fox = new BufferedImage[32];
     final BufferedImage[] cast = new BufferedImage[4];
-    final BufferedImage cover = load("dawn-echo");
+    final BufferedImage cover;
     final NorthArt northArt = new NorthArt();
-    final BufferedImage emblem = resize(load("aurora-emblem"),256,256);
-    final BufferedImage wordmark = trim(load("aurora-wordmark"), 160);
+    final BufferedImage emblem, wordmark;
     final Scene letter = new Scene("letter"), album = new Scene("album");
     final Scene refuge = new Scene("refuge"), beacon = new Scene("beacon");
     final Scene wings = new Scene("wings");
@@ -52,8 +51,17 @@ final class Art {
     final RideArt sled=new RideArt();
     private final BufferedImage[] panels=new BufferedImage[8];
 
-    Art() {
-        sheet(pointers, 0, "mailCursors", 3, new int[] {0, 512, 1024}, 160);
+    Art() { this(false); }
+
+    Art(boolean letterOnly) {
+        if (letterOnly) {
+            cover=emblem=wordmark=null;
+        } else {
+            cover=load("dawn-echo");
+            emblem=resize(load("aurora-emblem"),256,256);
+            wordmark=trim(load("aurora-wordmark"),160);
+            sheet(pointers, 0, "mailCursors", 3, new int[] {0, 512, 1024}, 160);
+        }
     }
 
     void prepare() {

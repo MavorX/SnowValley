@@ -1,6 +1,7 @@
 package snowvalley.ui;
 
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -38,11 +39,12 @@ import snowvalley.world.Region;
 public final class GamePanel extends JPanel {
     private enum Overlay { NONE, ARCHIVE, GUIDE, CARDS, BOOK, REPLACE, LEAVE, ATLAS, BAG, SCORE, PAUSE, ALBUM }
 
-    private final Art art = new Art();
-    private final Pointers pointers = new Pointers(art);
+    private final Art art;
+    private final Pointers pointers;
     private int pointer = -1;
     private boolean pressed;
     private final GameAudio audio = new GameAudio();
+    private final PostGame post;
     private final QuestionBank bank;
     private final Journal journal;
     private final Random random;
@@ -84,9 +86,16 @@ public final class GamePanel extends JPanel {
 
     /** 桌面入口优先显示可点击的封面，嵌入面板的程序也可选择同步准备。 */
     public GamePanel(QuestionBank bank, Journal journal, Random random, boolean showCoverFirst) {
+        this(bank,journal,random,showCoverFirst,false);
+    }
+
+    public GamePanel(QuestionBank bank,Journal journal,Random random,boolean showCoverFirst,boolean letterOnly) {
+        art=new Art(letterOnly);
+        pointers=letterOnly?null:new Pointers(art);
         PaintKit.loadType();
         this.bank = bank;
         this.journal = journal;
+        post=new PostGame(journal,audio,letterOnly);
         cards=new Postcards(journal);
         this.random = random;
         setPreferredSize(new Dimension(1440, 810));
@@ -100,6 +109,7 @@ public final class GamePanel extends JPanel {
         addFocusListener(new FocusAdapter() {
             @Override public void focusLost(FocusEvent e) {
                 held.clear();
+                post.cancel();
                 if(ride!=null&&!switchingDisplay) {ride.lostFocus();repaint();}
                 if(watch!=null&&!switchingDisplay) {watch.lostFocus();hits.clear();repaint();}
             }
@@ -115,6 +125,10 @@ public final class GamePanel extends JPanel {
                 if(e.getID()==MouseEvent.MOUSE_MOVED)menuFocus=-1;
                 mouseX = (int) ((e.getX() - offsetX()) / scale());
                 mouseY = (int) ((e.getY() - offsetY()) / scale());
+                if (!post.legacy) {
+                    if (e.getID()==MouseEvent.MOUSE_MOVED) post.focus=-1;
+                    post.pointer(mouseX,mouseY);
+                }
                 if(watch!=null&&(e.getID()==MouseEvent.MOUSE_MOVED||e.getID()==MouseEvent.MOUSE_DRAGGED))
                     watch.pointer(mouseX,mouseY,e.getID()==MouseEvent.MOUSE_DRAGGED);
                 if(ride!=null && (e.getID()==MouseEvent.MOUSE_MOVED || e.getID()==MouseEvent.MOUSE_DRAGGED)) {
@@ -136,13 +150,25 @@ public final class GamePanel extends JPanel {
                 pressed = false;
                 if(watch!=null)watch.release();
                 mouseMoved(e);
+                if (!post.legacy&&SwingUtilities.isLeftMouseButton(e)) {
+                    post.tick(now());
+                    post.release(hitAt());
+                    afterPost();
+                }
                 repaint();
             }
             @Override public void mousePressed(MouseEvent e) {
                 pressed = (e.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK) != 0;
                 mouseMoved(e);
                 String id = hitAt();
-                if(watch!=null) {
+                if (!post.legacy) {
+                    post.tick(now());
+                    if ("fullscreen".equals(id)&&SwingUtilities.isLeftMouseButton(e)) action(id);
+                    else if (SwingUtilities.isLeftMouseButton(e)||SwingUtilities.isRightMouseButton(e)) {
+                        post.press(id,SwingUtilities.isRightMouseButton(e));
+                        if (SwingUtilities.isRightMouseButton(e)) afterPost();
+                    }
+                } else if(watch!=null) {
                     if("fullscreen".equals(id))action(id);
                     else if(SwingUtilities.isLeftMouseButton(e)||SwingUtilities.isRightMouseButton(e)) {
                         NightWatch.View previous=watch.view;
@@ -172,8 +198,7 @@ public final class GamePanel extends JPanel {
             if(watch!=null){watch.adjust(-e.getWheelRotation());repaint();}
             else if (exploring()) { trip.view.zoom(e.getWheelRotation()); repaint(); }
         });
-        if (showCoverFirst) { prepareArt(false); }
-        else { art.prepare(); ready=rideReady=true; }
+        if (!showCoverFirst&&!letterOnly) { art.prepare(); ready=rideReady=true; }
     }
 
     private void prepareRide() {
@@ -252,6 +277,7 @@ public final class GamePanel extends JPanel {
         if (rideLoading!=null) { rideLoading.cancel(true); }
         timer.stop();
         save();
+        post.close();
         audio.close();
         journal.close();
     }
@@ -263,7 +289,7 @@ public final class GamePanel extends JPanel {
         else if (game != null) { journal.save(game); }
     }
 
-    public java.awt.Image windowIcon() { return art.emblem; }
+    public java.awt.Image windowIcon() { return post.art.icon(); }
     private long now() { return (System.nanoTime() - start) / 1_000_000L; }
     // 1200×800 是交互安全区。较宽的窗口把画面向两侧展开，鼠标和输入框仍用同一坐标系。
     private double scale() {
@@ -275,6 +301,14 @@ public final class GamePanel extends JPanel {
     private boolean driving() { return ride!=null && ride.driving(); }
 
     private void updatePointer() {
+        if (!post.legacy) {
+            int kind=hitAt().isEmpty()?Cursor.DEFAULT_CURSOR:Cursor.HAND_CURSOR;
+            if (pointer!=-2-kind) {
+                pointer=-2-kind;
+                setCursor(Cursor.getPredefinedCursor(kind));
+            }
+            return;
+        }
         int next = pressed ? Pointers.HOLD : Pointers.kind(hitAt(), game);
         if (next != pointer) {
             pointer = next;
@@ -303,6 +337,7 @@ public final class GamePanel extends JPanel {
     }
 
     private Object pageIdentity() {
+        if (!post.legacy) return post.page();
         if(watch!=null)return watch.view;
         if(ride!=null)return ride.screen();
         if(overlay!=Overlay.NONE || game==null) { return overlay; }
@@ -314,13 +349,19 @@ public final class GamePanel extends JPanel {
     private void drawScene(Graphics2D g,int wing) {
         hits.clear();
         PaintKit p = new PaintKit(g, art, now(), mouseX, mouseY, hits, wing);
-        if(watch!=null) {
+        if (!post.legacy) {
+            post.draw(p,display.fullscreen(),held.contains(KeyEvent.VK_SPACE));
+            updatePointer();
+            return;
+        } else if(watch!=null) {
             watch.draw(p,display.fullscreen());
         } else if(ride!=null) {
             ride.draw(p,display.fullscreen());
         } else if (overlay == Overlay.NONE) {
             if (game == null) {
                 Pages.title(p,journal,bank,audio.label(),!requested.isEmpty(),menuFocus);
+                boolean hot=p.hit("postCover",p.right-222,29,185,52);
+                p.center("返回退信所",p.right-130,63,20,hot?PaintKit.GOLD:PaintKit.INK,true);
                 p.displaySwitch(display.fullscreen());
             } else {
                 switch (game.phase()) {
@@ -367,6 +408,17 @@ public final class GamePanel extends JPanel {
 
     private void key(int code) {
         if(code==KeyEvent.VK_F11) { action("fullscreen"); return; }
+        if (!post.legacy) {
+            post.tick(now());
+            if (!post.letterOnly&&post.view==PostGame.View.COVER&&code>=KeyEvent.VK_1&&code<=KeyEvent.VK_4) {
+                post.openLegacy();
+                afterPost();
+            } else {
+                post.key(code,hitAt());
+                afterPost();
+                return;
+            }
+        }
         if(watch!=null) {
             NightWatch.View old=watch.view;
             watch.key(code);
@@ -424,7 +476,7 @@ public final class GamePanel extends JPanel {
             action("places");
             return;
         }
-        if (code == KeyEvent.VK_ESCAPE) { action(exploring() ? "pause" : "home"); return; }
+        if (code == KeyEvent.VK_ESCAPE) { action(game==null?"postCover":exploring() ? "pause" : "home"); return; }
         if (game == null) {
             if(code==KeyEvent.VK_ENTER || code==KeyEvent.VK_SPACE) {
                 action(Pages.entry(journal,Math.max(0,menuFocus)));
@@ -453,6 +505,17 @@ public final class GamePanel extends JPanel {
         repaint();
     }
 
+    private void afterPost() {
+        hits.clear();
+        if (post.legacy) {
+            if (!ready&&loading==null) prepareArt(false);
+            menuFocus=-1;
+            timer.reset();
+            focusInput();
+        }
+        repaint();
+    }
+
     void action(String id) {
         if("fullscreen".equals(id)) {
             held.clear();
@@ -463,6 +526,12 @@ public final class GamePanel extends JPanel {
             layoutFields();
             repaint();
             return;
+        }
+        if ("postCover".equals(id)&&game==null&&watch==null&&ride==null) {
+            requested="";overlay=Overlay.NONE;post.cover();afterPost();return;
+        }
+        if (!post.legacy) {
+            post.act(id);afterPost();return;
         }
         if(watch!=null) {
             NightWatch.View previous=watch.view;
@@ -756,6 +825,11 @@ public final class GamePanel extends JPanel {
         boolean running = exploring();
         boolean field=watch!=null&&watch.playing();
         double seconds = timer.elapsed(running||driving()||field,driving()||field);
+        if (!post.legacy) {
+            post.tick(now());
+            repaint();
+            return;
+        }
         if(watch!=null) {
             NightWatch.View before=watch.view;
             watch.tick(seconds,held);

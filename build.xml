@@ -61,6 +61,12 @@
         <java classname="snowvalley.ui.NightControlsTest" dir="${out}" fork="true" failonerror="true">
             <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
         </java>
+        <java classname="snowvalley.core.DeadLetterTest" dir="${out}" fork="true" failonerror="true">
+            <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
+        </java>
+        <java classname="snowvalley.ui.PostControlsTest" dir="${out}" fork="true" failonerror="true">
+            <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
+        </java>
     </target>
     <target name="verify" depends="test"/>
     <target name="run" depends="jar"><java jar="${archive}" fork="true" failonerror="true"/></target>

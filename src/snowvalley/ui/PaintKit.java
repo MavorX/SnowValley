@@ -93,7 +93,9 @@ final class PaintKit {
         }
     }
 
-    private static Font display(int size) {
+    static Font handwriting(int size) { return writing.deriveFont((float)size); }
+
+    static Font display(int size) {
         return displayFace.deriveFont((float) size);
     }
 

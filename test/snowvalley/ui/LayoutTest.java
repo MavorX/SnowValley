@@ -33,6 +33,7 @@ public final class LayoutTest {
     private LayoutTest(Path state,Path pictures) {
         journal=new Journal(bank.questions(),state);
         panel=new GamePanel(bank,journal,new Random(5));
+        panel.action("legacy");
         this.pictures=pictures;
     }
 

@@ -31,16 +31,18 @@ public final class ChristmasAdventure {
     }
 
     private static void openWindow() {
-        QuestionBank bank = QuestionBank.load();
+        boolean letterOnly=Boolean.getBoolean("snow.letterOnly");
+        QuestionBank bank = letterOnly?new QuestionBank():QuestionBank.load();
         for (String warning : bank.warnings()) { System.err.println(warning); }
         GamePanel panel;
         try {
-            panel = new GamePanel(bank, Journal.open(bank), new Random(), true);
+            Journal journal=letterOnly?Journal.openLetter():Journal.open(bank);
+            panel = new GamePanel(bank,journal,new Random(),true,letterOnly);
         } catch (IllegalStateException ex) {
             JOptionPane.showMessageDialog(null, ex.getMessage(), "雪谷寻星", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        JFrame frame = new JFrame("雪谷寻星  ·  风雪回响");
+        JFrame frame = new JFrame("雪谷寻星  ·  退信所");
         frame.setIconImage(panel.windowIcon());
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         frame.setContentPane(panel);
