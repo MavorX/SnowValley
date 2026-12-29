@@ -7,6 +7,7 @@ import static snowvalley.core.DeadLetter.Event.*;
 import java.awt.Color;
 import java.awt.Composite;
 import java.awt.Font;
+import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
@@ -16,7 +17,10 @@ import snowvalley.core.DeadLetter.Item;
 
 /** 凑近物件之后的交互。解法都在画内，不使用锁码或独立的答题面板。 */
 final class PostDetails {
+    private static final Rectangle ORDER_PAPER=new Rectangle(453,150,767,572);
     private final PostBlot blot=new PostBlot();
+
+    static boolean onOrder(double x,double y) { return ORDER_PAPER.contains(x,y); }
 
     void draw(PostInk k,PostGame a) {
         switch (a.view) {
@@ -283,7 +287,7 @@ final class PostDetails {
         k.base("desk");
         boolean held=a.view==PostGame.View.ORDER;
         if (a.is(ORDER)) {
-            k.paper(453,150,767,572);
+            k.paper(ORDER_PAPER.x,ORDER_PAPER.y,ORDER_PAPER.width,ORDER_PAPER.height);
             k.title("停   航   单",836,255,51,INK);
             k.line(522,296,1151,296,2.6,RED);k.line(522,302,1151,302,1,RED);
             k.latin("No.  1224",1071,267,21,SEPIA);
@@ -293,7 +297,7 @@ final class PostDetails {
             k.hand("十二月二十四日",545,639,26,SEPIA);
             if (a.story.date()!=0) {
                 Shape clip=k.g.getClip();
-                k.g.clipRect(454,150,764,571);
+                k.g.clip(ORDER_PAPER);
                 k.dateMark(1039,582,207,a.story.date(),-.19,true);
                 k.g.setClip(clip);
             }

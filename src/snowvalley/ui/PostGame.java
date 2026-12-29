@@ -169,6 +169,7 @@ final class PostGame {
     }
     private void back() {
         if (busy()) return;
+        if (!pressed.isEmpty()) {cancel();selected=null;until=0;return;}
         if (selected!=null) {selected=null;until=0;return;}
         switch(view) {
             case COVER:break;
@@ -314,18 +315,28 @@ final class PostGame {
             if (!drag) split=0;
             changeYear(!drag||dx>165);
         } else if (from.startsWith("carry")&&drag) {
-            Item item=Item.valueOf(from.substring(5));
-            selected=item;
-            if (!id.isEmpty()&&!id.startsWith("carry")) use(id);
+            selected=null;until=0;
+            if (!id.isEmpty()&&!id.startsWith("carry")) {
+                selected=Item.valueOf(from.substring(5));
+                use(id);
+            }
         } else if ("smudge".equals(from)&&!is(READ)) {
             if (!drag||rub>.69) moving(Motion.WIPE,600);
             else say("再擦几下，墨迹下面还有字。",1750);
-        } else if ("send".equals(from)&&(!drag||pull>.54)) act(from);
-        else if ("pull".equals(from)&&(!drag||pull>.34)) act(from);
-        else if (("crank".equals(from)||"wind".equals(from))
-                &&(!drag||Math.abs(turn)>.7||dragDist>95)) act(from);
-        else if (from.startsWith("date")&&drag&&mx>440&&mx<1200&&my>130&&my<790) act(from);
-        else if (from.equals(id)&&(!drag||!from.equals("send")&&!from.equals("pull"))) act(id);
+        } else if (drag) {
+            // 拖回原位或中途松手时，不能再把同一次松手当成轻点。
+            switch (from) {
+                case "send":if (pull>.54) act(from);break;
+                case "pull":if (pull>.34) act(from);break;
+                case "crank":case "wind":
+                    if (Math.abs(turn)>.7||dragDist>95) act(from);
+                    break;
+                case "date79":case "date99":
+                    if (PostDetails.onOrder(mx,my)) act(from);
+                    break;
+                default:if (from.equals(id)) act(id);break;
+            }
+        } else if (from.equals(id)) act(id);
         cancel();
     }
 
@@ -547,6 +558,7 @@ final class PostGame {
     }
 
     String[] clue() {
+        if (story!=null&&story.posted()) return new String[]{"今晚的调查告一段落。","封面留着读过的结局。","选择「重温结局」，再点「重选邮戳」。"};
         if (!is(OPEN)) return new String[]{"桌上有封写给我的信。","信角硌着一块硬东西。","回退信所，拆开桌上的火漆信封。"};
         if (!is(KEY)) return new String[]{"纸上压着一把黄铜钥匙。","它的齿，是个空心的方口。","翻开退信所桌上的信，拿走上弦钥匙。"};
         if (!is(WOUND)) return new String[]{"家里的钟停了整整二十年。","父亲说，钥匙还在，钟就能走。","去老宅，点落地钟，转动表盘上的钥匙。"};
