@@ -80,7 +80,7 @@ public final class ControlsTest {
             clickJourney();
             insufficientEnergy();
             Player first = start(85, true);
-            click(962, 43);
+            click(1030, 43);
             require(first.life() == 6 && first.energy() == 12 && first.coins() == 11, "补给检查初值不符");
             require(!clickable(950, 273) && !clickable(950, 490), "缺材料或体力满时不应显示操作");
             tap(KeyEvent.VK_H);
@@ -93,7 +93,7 @@ public final class ControlsTest {
             require(!clickable(760, 102), "统计区误进了行囊");
             tap(KeyEvent.VK_T);
             tap(KeyEvent.VK_ESCAPE);
-            click(600, 590);
+            click(277, 580);
 
             Player second = start(24, false);
             tap(KeyEvent.VK_B);
@@ -178,7 +178,7 @@ public final class ControlsTest {
         require(game.player().energy()==1 && game.energyCost(7)==2,"已知薄冰需要两点体力");
         int coins=game.player().coins(), count=game.map().explored();
         journal.save(game);
-        tap(KeyEvent.VK_ENTER);
+        tap(KeyEvent.VK_1);
         click(428,396);
         require(clickable(952,492) && game.player().energy()==1,"只显示补给，不能擅自回营");
         tap(KeyEvent.VK_B);
@@ -189,7 +189,7 @@ public final class ControlsTest {
                 "补满体力不应改变物资或探索进度");
         tap(KeyEvent.VK_B);
         tap(KeyEvent.VK_ESCAPE);
-        click(600,590);
+        click(277,580);
     }
 
     private Player start(long seed, boolean rest) {
@@ -200,7 +200,7 @@ public final class ControlsTest {
         game.digAt(3);
         if (rest) { game.rest(); }
         journal.save(game);
-        tap(KeyEvent.VK_ENTER);
+        tap(KeyEvent.VK_1);
         return game.player();
     }
 

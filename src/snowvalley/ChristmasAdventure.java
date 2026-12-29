@@ -48,10 +48,10 @@ public final class ChristmasAdventure {
             @Override public void windowClosing(WindowEvent e) { panel.close(); }
         });
         Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        double scale = Math.min(1, Math.min((screen.width - 44) / 1200.0, (screen.height - 67) / 800.0));
-        panel.setPreferredSize(new Dimension((int) (1200 * scale), (int) (800 * scale)));
+        double scale = Math.min(1, Math.min((screen.width - 44) / 1600.0, (screen.height - 67) / 900.0));
+        panel.setPreferredSize(new Dimension((int) (1600 * scale), (int) (900 * scale)));
         frame.pack();
-        frame.setMinimumSize(new Dimension(Math.min(880, frame.getWidth()), Math.min(610, frame.getHeight())));
+        frame.setMinimumSize(new Dimension(Math.min(952, frame.getWidth()), Math.min(558, frame.getHeight())));
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
         panel.startAnimation();

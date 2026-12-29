@@ -1,5 +1,7 @@
 package snowvalley.ui;
 
+import static snowvalley.ui.PaintKit.*;
+
 import java.awt.AlphaComposite;
 import java.awt.Composite;
 import java.awt.Graphics2D;
@@ -20,6 +22,9 @@ import snowvalley.world.Region;
 final class WorldView {
     private final Explorer explorer;
     private final SceneCache background = new SceneCache();
+    private final Backdrop fullView = new Backdrop();
+    private final SnowTracks tracks = new SnowTracks();
+    private int side;
     private double zoom = 1200.0 / 1536;
     private double cameraX, cameraY;
     private long digTime = -3000, toastUntil, repairedAt = -5000;
@@ -58,10 +63,7 @@ final class WorldView {
 
     void updateCamera(double weight) {
         double tx = Math.min(1536 - 1200 / zoom, Math.max(0, explorer.x() - 600 / zoom));
-        // 在上方为塔尖留出天空。接近南坡时随脚步收起留白，避开下栏。
-        boolean tower = explorer.region().index != 1;
-        double anchor = tower ? Math.max(505, 650 - 265 * (zoom - 1200.0/1536)) : 505;
-        double ty = Math.min(1024 - 800 / zoom, Math.max(tower ? -34 : 0, explorer.y() - anchor / zoom));
+        double ty = Math.min(1024 - 800 / zoom, Math.max(0, explorer.y() - 493 / zoom));
         cameraX += (tx - cameraX) * weight;
         cameraY += (ty - cameraY) * weight;
     }
@@ -100,7 +102,7 @@ final class WorldView {
             case MIRROR: return Art.SPIKES;
             case FLAG_ONE: case FLAG_TWO: case FLAG_THREE: return Art.FLAG;
             case PIER: return Art.LANTERN;
-            case BEACON: return Art.TOWER;
+            case BEACON: return Art.LANTERN;
             case REPLY: return Art.SCROLL;
             default: return Art.STAR;
         }
@@ -109,16 +111,37 @@ final class WorldView {
     void draw(PaintKit p, GameSession game) {
         Graphics2D g = p.g;
         Region region = explorer.region();
+        BufferedImage scene = p.art.landscape(region.index, game.route());
+        boolean fixed=zoom==1200.0/1536 && cameraX==0 && cameraY==0 && p.time-repairedAt>=1250;
+        if(fixed) {
+            fullView.draw(p,scene,0,b->{
+                AffineTransform saved=b.g.getTransform();
+                b.g.scale(zoom,zoom);
+                b.art.borders[region.index].draw(b.g,scene);
+                b.g.setTransform(saved);
+                branches(b);
+                JourneyHud.shade(b);
+            });
+        }
         AffineTransform transform = g.getTransform();
         g.scale(zoom, zoom);
         g.translate(-cameraX, -cameraY);
-        BufferedImage scene = p.art.landscape(region.index, game.route());
-        landscape(p, scene, region.index);
+        side=p.wing;
+        if(!fixed) { landscape(p,scene,region.index); }
+        WinterLight.scene(p,region.index,game.route());
+        tracks.draw(p,explorer);
+        if(explorer.goal()!=null && target<0) {
+            Point dest=explorer.goal();
+            g.setColor(alpha(GOLD,205));
+            g.drawOval(dest.x-16,dest.y-6,32,12);
+            p.spark(dest.x,dest.y-4,8,GOLD);
+        }
         residents(p, game);
         actors(p);
         if (region.index == 1 && game.route().woodOpen()) { nearRail(g, scene); }
         g.setTransform(transform);
-        p.snow(15);
+        if(!fixed) { branches(p); JourneyHud.shade(p); }
+        p.snow(region.index==1?45:58);
         String focus = terrain(p,game);
         if (!places && zoom <= .80) { PictureClues.hangingNote(p,game); }
         String event = p.time < toastUntil ? toast : "";
@@ -127,12 +150,12 @@ final class WorldView {
 
     private void landscape(PaintKit p, BufferedImage scene, int area) {
         Graphics2D g = p.g;
-        background.draw(g,scene);
+        background.draw(g,scene,p.art.borders[area]);
         float t = Math.max(0, (p.time-repairedAt)/1250f);
         if (t < 1) {
             Composite old = g.getComposite();
             g.setComposite(AlphaComposite.SrcOver.derive(Math.max(0, 1 - t*t*(3-2*t))));
-            g.drawImage(p.art.beforeRepair(area), 0, 0, null);
+            g.drawImage(p.art.station(area), 0, 0, null);
             g.setComposite(old);
         }
     }
@@ -140,9 +163,9 @@ final class WorldView {
     /** 桥面与远侧栏杆在角色身后。近侧横杆与两根立柱从同幅原画取景，遮住穿行的脚步。 */
     private void nearRail(Graphics2D g, BufferedImage scene) {
         if (!onBridge(explorer.x(), explorer.y()) && !onBridge(explorer.foxX(), explorer.foxY())) { return; }
-        g.drawImage(scene, 532,822,741,842, 532,822,741,842, null);
-        g.drawImage(scene, 515,820,536,887, 515,820,536,887, null);
-        g.drawImage(scene, 740,821,759,888, 740,821,759,888, null);
+        g.drawImage(scene,501,832,766,849,501,832,766,849,null);
+        g.drawImage(scene,478,812,509,879,478,812,509,879,null);
+        g.drawImage(scene,744,813,780,887,744,813,780,887,null);
     }
 
     private boolean onBridge(double x, double y) { return x > 468 && x < 820 && y >= 816 && y < 888; }
@@ -150,18 +173,20 @@ final class WorldView {
     private void residents(PaintKit p, GameSession game) {
         PostRoute route = game.route();
         if (game.area() == 0 && route.stop() == Stop.REPLY) {
-            p.sprite(p.art.details[0], 1119, 576, 75);
-            p.icon(Art.POSTMASTER, 1119, 529, 98);
+            shadow(p,1107,607,65);
+            putFeet(p,p.art.cast[1],1116,608,103,false);
         }
         if (game.area() == 2 && route.towerOpen() && !route.lit()) {
-            p.sprite(p.art.details[0], 1382, 397, 65);
-            p.icon(Art.KEEPER, 1382, 353, 97);
+            shadow(p,1375,407,70);
+            putFeet(p,p.art.cast[0],1375,407,107,false);
         }
     }
 
     /** 任何距离都能点实物。木料堆、雪橇等小实物在遮挡它的大景物之后注册。 */
     private String terrain(PaintKit p,GameSession game) {
-        p.hit("terrain",0,0,1200,800);
+        int minX=Math.max(-side,screen(new Point(0,0)).x);
+        int maxX=Math.min(1200+side,screen(new Point(1536,0)).x);
+        p.hit("terrain",minX,0,maxX-minX,800);
         Region region = explorer.region();
         int over = -1;
         for (int i=0; i<Region.SITES; i++) {
@@ -173,13 +198,13 @@ final class WorldView {
         boolean supplies=p.hit("bag",rest.x,rest.y,rest.width,rest.height);
         Point fox = screen(new Point((int) explorer.foxX(),(int) explorer.foxY()));
         // 狐狸贴着物件时优先让玩家挖宝，避免误把一次挖掘变成新的嗅探。
-        boolean byFox = !supplies && over<0 && p.hit("sniff",fox.x-25,fox.y-40,50,44);
+        boolean byFox = !supplies && over<0 && p.hit("sniff",fox.x-30,fox.y-47,60,54);
         if (places) {
             int highlighted=-1;
             for (int i=0;i<Region.SITES;i++) {
                 if (nameplate(p,game,i,i==over)) { highlighted=i; }
             }
-            if (rest.intersects(0,74,1200,625)) {
+            if (rest.intersects(0,74,1200,644)) {
                 int y=region.index==1?rest.y-27:rest.y;
                 int x=(int)rest.getCenterX()+(region.index==1?42:0);
                 supplies |= bubble(p,"bag",x,y,"补给",2,Art.COCOA,true,false);
@@ -248,17 +273,20 @@ final class WorldView {
     private boolean tag(PaintKit p,GameSession game,int local,String label,int tint,int icon,boolean guide) {
         int id=game.area()*12+local;
         Rectangle r=box(id);
-        if (!r.intersects(0,74,1200,625)) { return false; }
-        boolean below = r.y<132;
-        int y = below ? Math.min(640,r.y+r.height+1) : r.y;
+        if (!r.intersects(-side,70,1200+2*side,638)) { return false; }
+        boolean below = r.y<114;
+        int y = below ? Math.min(634,r.y+r.height+4) : r.y-3;
         int x = (int) r.getCenterX();
         if (places) {
-            if (id==5) { x+=10; }
+            if (id==5) { x+=13; y+=17; }
             if (id==2) { x-=12; }
             if (id==3) { x-=12; }
+            if (id==12) { x-=24; }
             if (id==13) { x-=9; }
-            if (id==20) { x+=27; y+=9; }
+            if (id==20) { x+=90; y+=67; }
+            if (id==21) { y+=18; }
             if (id==16) { x-=9; }
+            if (id==26) { x+=26; }
             if (id==29) { x+=24; }
             if (id==32) { x-=66; }
             if (id==33) { x+=20; }
@@ -270,54 +298,108 @@ final class WorldView {
         // 邮差蹲下挖掘时，回执在耳尖上方出现。不会用“已找到”挡住角色。
         if (!below && !places) {
             Point feet=screen(explorer.position());
-            int top=(int)Math.round(feet.y-(75+explorer.y()/13)*zoom);
+            int top=(int)Math.round(feet.y-(88+explorer.y()/13)*zoom);
             if (Math.abs(feet.x-x)<125 && feet.y>y-56 && top<y) { y=top-6; }
         }
         return bubble(p,"site"+local,x,y,label,tint,icon,places,below);
     }
 
-    /** 气泡本身也可点。塔尖接近上栏时把尖角翻到上方，让文字落在塔脚。 */
+    /** 原画中的两侧枝干位于相机前，跟随镜头轻微错动，不改变地图坐标。 */
+    private void branches(PaintKit p) {
+        if(p.wing==0) { return; }
+        BufferedImage image=p.art.wings.get();
+        int parallax=(int)Math.round((cameraX-(1536-1200/zoom)*.5)*.035);
+        int top=(int)(-cameraY*.042);
+        int band=198+p.wing, inset=198-p.wing/2;
+        int left=p.left-inset-parallax, right=p.right+inset-parallax;
+        p.fade(p.left,0,p.wing+33,800,alpha(DEEP,129),alpha(DEEP,0),true);
+        p.fade(1167,0,p.wing+33,800,alpha(DEEP,0),alpha(DEEP,146),true);
+        p.g.drawImage(image,left,top,left+band,830+top,0,0,370,image.getHeight(),null);
+        p.g.drawImage(image,right-band,top,right,830+top,image.getWidth()-370,0,image.getWidth(),image.getHeight(),null);
+    }
+
     private boolean bubble(PaintKit p,String action,int x,int tip,String label,int style,int icon,
             boolean small,boolean below) {
-        int font=small?16:19;
-        int width=Math.max(small?82:133, label.length()*font + (icon==-1 ? 35 : 62));
-        int h=small?34:46;
-        x=Math.max(width/2+6,Math.min(1194-width/2,x));
-        int y=below?tip:tip-h;
-        y=Math.max(81,Math.min(697-h,y));
-        boolean hot=p.hit(action,x-width/2,y,width,h);
-        if (hot && style!=2) { style=1; }
-        BufferedImage paper=p.art.detailLevel(p.art.tags[style],width*p.g.getTransform().getScaleX());
-        p.g.drawImage(paper,x-width/2,below?y+h:y,width,below?-h:h,null);
-        int middle=y+(int)Math.round(h*(below?.59:.41));
-        int ix=x-width/2+(small?18:24);
-        if (icon>=0) { p.icon(icon,ix,middle,small?18:26); }
-        if (icon==-2) { p.sprite(p.art.pointers[Pointers.LOCKED],ix,middle,19); }
-        Color ink=style==2 ? PaintKit.INK : PaintKit.WHITE;
-        p.center(label,x+(icon==-1?0:small?11:14),middle,font,ink,true);
+        int font=small?16:17;
+        int w=Math.max(small?76:94,p.measure(label,font,false)+(icon==-1?34:57));
+        int h=small?31:37;
+        x=Math.max(w/2+9-side,Math.min(1191+side-w/2,x));
+        int y=below?tip+11:tip-h-11;
+        y=Math.max(76,Math.min(702-h,y));
+        boolean hot=p.hit(action,x-w/2,y-2,w,h+5);
+        boolean primary=hot||style==1;
+        Color color=primary?GOLD:style==2?MUTED:INK;
+        int mid=y+h/2;
+        if(primary) {
+            WinterLight.glow(p.g,x,mid,w+63,h+33,true);
+            p.stroke(x,mid,w,h,new Color(10,24,35,244),GOLD);
+        } else {
+            p.stroke(x,mid,w,h,alpha(NIGHT,222),alpha(color,152));
+        }
+        if(!small) {
+            int ty=below?y-6:y+h+6;
+            p.gem(x,ty,5,color,true);
+        }
+        int ix=x-w/2+20;
+        if(icon==Art.CHECK) { p.glyph(Glyph.CHECK,ix,mid,18,GREEN); }
+        else if(icon==-2) { p.glyph(Glyph.LOCK,ix,mid,16,MUTED); }
+        else if(icon==Art.MAIL) { p.glyph(Glyph.LETTER,ix,mid,19,color); }
+        else if(icon==Art.FOX) { p.glyph(Glyph.PAW,ix,mid,19,color); }
+        else if(icon==Art.FLAG) { p.glyph(Glyph.FLAG,ix,mid,19,color); }
+        else if(icon==Art.ENERGY) { p.glyph(Glyph.LEAF,ix,mid,19,GREEN); }
+        else if(icon==Art.FIRE) { p.glyph(Glyph.FIRE,ix,mid,19,GOLD); }
+        else if(icon>=0) { p.icon(icon,ix,mid,small?17:21); }
+        p.center(label,x+(icon==-1?0:12),mid-1,font,color,false);
         return hot;
     }
 
     private void actors(PaintKit p) {
-        double x = explorer.x(), y = explorer.y();
-        double fx = explorer.foxX(), fy = explorer.foxY();
-        double height = 71 + y/13;
-        double dip = Math.sin(Math.PI*Math.min(1, Math.max(0,(p.time-digTime)/390.0)));
-        p.sprite(p.art.details[0], (int)Math.round(x), (int)Math.round(y), (int)(height*.57));
-        if (fy <= y) { fox(p,fx,fy); }
-        putFeet(p, p.art.scout[explorer.frame()], x, y-explorer.lift(), height-10*dip, false);
-        if (fy > y) { fox(p,fx,fy); }
+        double x=explorer.x(),y=explorer.y(),fx=explorer.foxX(),fy=explorer.foxY();
+        double height=84+y/13;
+        double dip=Math.sin(Math.PI*Math.min(1,Math.max(0,(p.time-digTime)/390.0)));
+        int frame=explorer.frame(), direction=frame/4;
+        boolean mirror=direction==2||direction==4||direction==6;
+        BufferedImage hare=p.art.scout[frame];
+        double center=x-(mirror?-1:1)*height*(direction<2?.097:.117);
+        if(explorer.region().index==2 && y>453 && x>260 && x<1220) {
+            reflection(p,hare,center,y,height,mirror);
+        }
+        shadow(p,x,y,height*.59);
+        if(fy<=y) { fox(p,fx,fy); }
+        putFeet(p,hare,center,y-explorer.lift(),height-10*dip,mirror);
+        if(fy>y) { fox(p,fx,fy); }
     }
 
-    private void fox(PaintKit p, double x, double y) {
-        int facing=explorer.foxFacing(), frame=explorer.foxFrame();
-        double height=27+y/39;
-        double shadow = facing < 2 ? .73 : facing < 4 ? 1.24 : .99;
-        p.sprite(p.art.details[0], (int)Math.round(x), (int)Math.round(y), (int)(height*shadow));
-        // 原正背向图集两次伸出的都是同一只脚。左右交替着地。
-        boolean mirror = facing<2 && frame%4>=2;
-        if (mirror) { frame-=2; }
-        putFeet(p,p.art.fox[frame],x,y,height,mirror);
+    private static void shadow(PaintKit p,double x,double y,double width) {
+        for(int i=0;i<6;i++) {
+            int w=(int)(width*(1.07-.11*i)),h=(int)(w*.29);
+            p.g.setColor(new Color(5,14,36,31));
+            p.g.fillOval((int)x-w/2,(int)y-h/2,w,h);
+        }
+    }
+
+    private void fox(PaintKit p,double x,double y) {
+        int facing=explorer.foxFacing(),frame=explorer.foxFrame();
+        double height=(35+y/33)*(facing<2?1.1:1);
+        boolean mirror=facing==2||facing==4||facing==6;
+        BufferedImage fox=p.art.fox[frame];
+        double dx=facing==0?-.18:facing==1?0:(mirror?1:-1)*(facing<4?.22:.18);
+        double cx=x+height*dx;
+        if(explorer.region().index==2 && y>453 && x>260 && x<1220) { reflection(p,fox,cx,y,height,mirror); }
+        shadow(p,x,y,height*(facing<2?.76:1.32));
+        putFeet(p,fox,cx,y,height,mirror);
+    }
+
+    private void reflection(PaintKit p,BufferedImage frame,double x,double y,double h,boolean mirror) {
+        Graphics2D g=p.g;
+        AffineTransform before=g.getTransform();
+        Composite old=g.getComposite();
+        g.setComposite(AlphaComposite.SrcOver.derive(.19f));
+        g.translate(0,y*2);
+        g.scale(1,-1);
+        putFeet(p,frame,x,y-3,h,mirror);
+        g.setTransform(before);
+        g.setComposite(old);
     }
 
     /** 以脚底为缩放锚点，保留小数位置，图集轮廓的高低变化不会带着角色上下跳。 */

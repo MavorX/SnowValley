@@ -65,6 +65,7 @@ final class QuizInput {
                 @Override public void keyPressed(KeyEvent e) {
                     if (e.getKeyCode()==KeyEvent.VK_ESCAPE) { panel.action("home"); }
                     if (e.getKeyCode()==KeyEvent.VK_F1) { panel.action("help"); }
+                    if (e.getKeyCode()==KeyEvent.VK_F11) { panel.action("fullscreen"); }
                 }
             });
             fields.add(field);

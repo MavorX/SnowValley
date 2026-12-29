@@ -18,28 +18,22 @@ final class Backpack {
     }
 
     static void draw(PaintKit p, GameSession game, int page, String result) {
-        p.sheet(page==0 ? p.art.tickets.get() : p.art.folio.get());
-        p.sprite(p.art.tools[5], 119, 102, 60);
-        p.title("行囊", 166, 120, 45, INK);
-        for (int i=0; i<TABS.length; i++) {
-            int x=409+154*i;
-            boolean current=page==i;
-            boolean hot=!current && p.hit("bagTab"+i,x-42,73,136,61);
-            if (current) { p.icon(Art.GLINT,x-29,102,21); }
-            p.brush(TABS[i],x+21,102,current?28:24,current?RED:hot?GREEN:MUTED);
+        p.page(game.area(),"SATCHEL","行囊");
+        for(int i=0;i<TABS.length;i++) {
+            p.tab("bagTab"+i,TABS[i],430+154*i,130,page==i);
         }
-        p.link("back","收起行囊   B",948,82,160,false);
+        p.exit("back","收起行囊","B");
         if (page==0) { provisions(p,game); }
         if (page==1) { inventory(p,game); }
         if (page==2) { stamps(p,game.route()); }
         if (!result.isEmpty()) {
-            p.center(result,600,636,20,GREEN,true);
+            p.fit(result,107,630,984,18,GREEN,true);
         }
         if (game.route().delivered()) {
             p.text("还剩 "+(GameMap.TOTAL-game.map().explored())+" 处积雪，全部挖完将自动结算。",108,692,20,MUTED,false);
             p.button("finish","结算本局","",918,684,238);
         } else if (page==0 && game.player().lifeGain()>0 && !game.player().canBrew()) {
-            p.icon(Art.SPADE,127,683,36);
+            p.glyph(Glyph.COMPASS,127,684,26,GOLD);
             p.text("点击雪地里的景物，有机会挖到木材和宝石。",161,690,19,MUTED,false);
             p.button("atlas","去地图找材料","",924,685,266);
         } else if (page==1) {
@@ -58,9 +52,22 @@ final class Backpack {
         Player a=game.player();
         int hp=a.lifeGain(), energy=a.energyGain();
 
+        for(int i=0;i<2;i++) {
+            int y=279+221*i;
+            java.awt.Color tint=i==0?RED:GREEN;
+            p.fade(81,y-86,1035,174,alpha(tint,24),alpha(tint,1),true);
+            p.line(80,y+93,1120,y+93,LINE);
+            p.gem(187,y,61,alpha(tint,129),false);
+            p.gem(187,y,53,alpha(NIGHT,202),true);
+            p.glyph(i==0?Glyph.CUP:Glyph.FIRE,187,y,50,tint);
+            int n=i==0?a.life():a.energy(),max=i==0?Player.MAX_LIFE:Player.MAX_ENERGY;
+            for(int j=0;j<max;j++) {
+                p.rect(526+14*j,y-12,10,4,j<n?tint:alpha(INK,53));
+            }
+        }
         p.title("热可可",325,253,33,RED);
-        p.sprite(p.art.tools[0],519,241,24);
-        p.text("生命  "+a.life()+" / "+Player.MAX_LIFE,545,248,21,RED,true);
+        p.glyph(Glyph.HEART,535,241,20,RED);
+        p.text("生命  "+a.life()+" / "+Player.MAX_LIFE,556,248,21,RED,true);
         if (hp>0) {
             p.text("喝下后恢复 "+hp+" 点生命，补到 "+(hp+a.life())+" 点。",326,299,22,INK,false);
             if (a.canBrew()) {
@@ -78,8 +85,8 @@ final class Backpack {
         }
 
         p.title("回营休息",325,475,33,GREEN);
-        p.sprite(p.art.tools[1],519,464,25);
-        p.text("体力  "+a.energy()+" / "+Player.MAX_ENERGY,545,471,21,GREEN,true);
+        p.glyph(Glyph.LEAF,535,464,20,GREEN);
+        p.text("体力  "+a.energy()+" / "+Player.MAX_ENERGY,556,471,21,GREEN,true);
         if (energy>0) {
             p.text("回到"+Region.ALL[game.area()].name+"营地，补回 "+energy+" 点体力。",326,522,21,INK,false);
             p.text("免费，保留已挖到的宝物和当前任务。",326,562,19,MUTED,false);
@@ -104,8 +111,9 @@ final class Backpack {
             "开出金币和护身铃，每个另加 30 分。"
         };
         for (int i=0;i<icons.length;i++) {
-            int y=246+78*i;
-            p.icon(icons[i],161,y,50);
+            int y=220+84*i;
+            p.line(95,y+39,1105,y+39,LINE);
+            p.icon(icons[i],157,y,58);
             p.title(title[i],220,y+9,25,INK);
             p.digits(String.valueOf(count[i]),404,y,26,count[i]>0?GREEN:MUTED);
             p.text(effect[i],487,y+7,20,MUTED,false);
@@ -122,27 +130,28 @@ final class Backpack {
         for (int i=0;i<3;i++) {
             int x=260+340*i;
             boolean known=route.mark(i)>=0;
-            p.sprite(p.art.names[i],x,359,135);
+            p.brush(Region.ALL[i].name,x,357,22,GOLD);
+            p.gem(x,456,68,alpha(known?GOLD:MUTED,157),false);
+            p.gem(x,456,58,alpha(NIGHT,200),true);
             if (known) {
-                p.icon(Art.PINE+route.mark(i),x,455,94);
+                p.glyph(StoryPages.sealIcon(route.mark(i)),x,455,48,GOLD);
                 p.brush(route.markName(i),x,554,28,GREEN);
             } else {
-                p.number("0"+(i+1),x-29,465,46,MUTED);
-                p.center(tasks[i],x,550,19,MUTED,false);
+                p.digits("0"+(i+1),x,456,33,MUTED);
+                p.center(tasks[i],x,571,18,MUTED,false);
             }
         }
     }
 
-    static void score(PaintKit p, GameSession game) {
-        p.sheet(p.art.folio.get());
-        p.link("back","返回雪谷   Esc",934,75,182,false);
-        p.sprite(p.art.tools[13],132,102,65);
-        p.title("本局记录",195,119,43,INK);
+    static void score(PaintKit p,GameSession game) {
+        p.page(game.area(),"TRAVEL  LOG","本局记录");
+        p.exit("back","返回雪谷","Esc");
+        p.line(452,213,452,587,LINE);
         Score s=game.score();
         Player a=game.player();
         GameMap m=game.map();
         p.title("探险积分",118,252,27,MUTED);
-        p.number(""+game.total(),116,321,74,RED);
+        p.number(""+game.total(),116,321,67,GOLD);
         p.text("探索 "+m.explored()+" / 36 处",119,392,23,INK,false);
         p.text("答对 "+s.correct()+" / "+s.answered()+" 题",119,443,23,INK,false);
         p.text("正确率 "+String.format(Locale.ROOT,"%.1f%%",s.accuracy()),119,494,23,INK,false);
@@ -153,7 +162,8 @@ final class Backpack {
         int[] icons={Art.COIN,Art.SPADE,Art.STAR,Art.GIFT,Art.SCROLL};
         for (int i=0;i<5;i++) {
             int y=253+76*i;
-            p.icon(icons[i],515,y,42);
+            p.icon(icons[i],515,y,37);
+            if(i<4) { p.line(498,y+38,1063,y+38,LINE); }
             p.title(names[i],562,y+8,23,INK);
             p.text(items[i]+"  ×  "+factors[i],741,y+8,21,MUTED,false);
             p.right((items[i]*factors[i])+" 分",1052,y+8,22,GREEN,true);

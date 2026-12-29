@@ -47,7 +47,7 @@ public final class Journal implements AutoCloseable {
                 try (InputStream in = Files.newInputStream(path)) {
                     data.load(in);
                 }
-                if (!edition.equals(data.getProperty("edition"))) {
+                if (!data.isEmpty() && !edition.equals(data.getProperty("edition"))) {
                     data.clear();
                     notice = "题库已变更，本次使用新进度。";
                 }
@@ -102,6 +102,53 @@ public final class Journal implements AutoCloseable {
                 }
             }
         }
+        flush();
+    }
+
+    /** 雪橇有自己的槽位，放弃本次滑行不会清空经典模式的投递、错题或珍藏。 */
+    public void saveRide(SleighRun run) {
+        if(run.finished()) {
+            data.remove("ride.current");
+            add("ride.trips",1);
+            for(int i=0;i<3;i++)if(run.letter(i))data.setProperty("ride.card."+i,"1");
+            if(run.letters()==3)data.setProperty("ride.album","1");
+            if(run.total()>rideBest())data.setProperty("ride.score",Integer.toString(run.total()));
+            if(run.rating()>rideMedals())data.setProperty("ride.medals",Integer.toString(run.rating()));
+            if(rideTime()==0 || run.clock()<rideTime()) {
+                data.setProperty("ride.time",Integer.toString((int)Math.round(run.clock()/SleighRun.STEP)));
+                data.setProperty("ride.splits",run.record().encode());
+            }
+        } else {
+            data.setProperty("ride.current",run.snapshot());
+        }
+        flush();
+    }
+
+    public SleighRun resumeRide(SleighTrack track) {
+        return SleighRun.restore(track,data.getProperty("ride.current"));
+    }
+    public int rideBest() {return count("ride.score");}
+    public int rideTrips() {return count("ride.trips");}
+    public boolean postcard(int index) {return index>=0 && index<3 && count("ride.card."+index)==1;}
+    public int cardCount() {
+        int count=0;
+        for(int i=0;i<3;i++)if(postcard(i))count++;
+        return count;
+    }
+    public boolean rideAlbum() {return count("ride.album")==1;}
+    public boolean hasRide() {return data.containsKey("ride.current");}
+    public int rideMedals() {return count("ride.medals");}
+    public double rideTime() {return count("ride.time")*SleighRun.STEP;}
+    public SleighRecord rideRecord() {
+        return SleighRecord.decode(data.getProperty("ride.splits",""),count("ride.time"));
+    }
+    public boolean showCrane() {return !"0".equals(data.getProperty("ride.crane"));}
+    public void showCrane(boolean on) {
+        data.setProperty("ride.crane",on?"1":"0");
+        flush();
+    }
+
+    private void flush() {
         if (writer==null) {
             write(data);
         } else {

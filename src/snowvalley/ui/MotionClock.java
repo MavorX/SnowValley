@@ -15,16 +15,17 @@ final class MotionClock {
     }
 
     void start() { reset(); timer.start(); }
+    boolean running() { return timer.isRunning(); }
     void stop() { timer.stop(); }
     void reset() { previous = System.nanoTime(); }
 
-    double elapsed(boolean explore) {
+    double elapsed(boolean explore,boolean driving) {
         int delay = explore ? 15 : 33;
         if (timer.getDelay() != delay) { timer.setDelay(delay); }
         long current = System.nanoTime();
         double seconds = (current-previous)/1_000_000_000.0;
         previous = current;
-        return Math.max(0, Math.min(.065, seconds));
+        return Math.max(0, Math.min(driving?.16:.065, seconds));
     }
 
     static int horizontal(Set<Integer> keys) {

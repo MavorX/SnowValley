@@ -2,24 +2,49 @@
 
 平安夜，小禾在等山那边的灯塔。灯亮一下，爸爸报平安。亮两下，他就会回家。
 
-你是一只背着邮包的兔子。和狐狸一起，从钟楼驿站的红邮筒取信，穿过白桦旧林与极光冰湖，把信送到灯塔，再把回信带到圣诞树下。
+你是一只兔子邮差。和狐狸一起搭上红雪橇，从钟楼下的长坡出发。穿过白桦峡谷，沿着冰湖滑向灯塔，把小禾的信交给守灯人。
 
-**[下载 Windows 免安装版](https://github.com/MavorX/SnowValley/releases/latest/download/SnowValley-Windows-x64.zip)** · [下载 Java 版](https://github.com/MavorX/SnowValley/releases/latest/download/SnowValley.jar) · [查看发行说明](https://github.com/MavorX/SnowValley/releases/latest)
+![兔子邮差和狐狸望向极光下的山谷与灯塔](docs/cover.png)
 
-![钟楼驿站的雪地上，兔子和狐狸正准备去红邮筒取信](docs/town.png)
+## 雪橇送信
+
+在封面按 Enter 进入雪道，再按一次出发。全程 2.46 公里，沿途有钟楼长坡、白桦峡谷和极光冰湖。雪橇会自己往前滑，只要左右转向就能把信送到。撞上倒木会掉速，错过一封家书也可以继续。
+
+![钟楼长坡的第一座铃铛拱门](docs/sleigh.png)
+
+| 动作 | 鼠标 | 键盘 |
+| --- | --- | --- |
+| 转向 | 在雪道上左右移动 | A、D 或左右方向键 |
+| 起跳 | 左键 | 空格、W 或 ↑ |
+| 星光冲刺 | 右键 | Shift 或 X |
+| 暂停、保存 | 右上角暂停键 | Esc 或 P |
+| 看滑行指南 | 出发页或暂停页的「滑行指南」 | F1 |
+| 纪录纸鹤 | 出发页的纸鹤图标 | Tab |
+
+顺着弯道转向、捡星光或贴着障碍掠过都能积攒能量。攒满一格就能冲刺，短时间内吸住附近星光并穿过障碍。分岔时靠左过灯门，靠右借跳台抄近路。冰面滑得更远，记得提前回正。放下操作，雪橇会逐渐停稳。转一下方向即可继续。
+
+![越过跳台，沿极光冰湖向灯塔滑行](docs/ice-run.png)
+
+每趟完成投递、带齐三封家书、两分钟内到达，各得一颗星。沿途送达的家书会换来明信片，可以分几趟收齐，回到「雪谷回信」翻看。同一趟集齐三封还能珍藏合影。再滑一次，纸鹤会沿着最快那次的路线飞。最高分和最短用时分别保留。
+
+![峡谷来信与雪桥明信片](docs/postcard.png)
 
 ## 开始游戏
 
 - **Windows 64 位**　完整解压压缩包，双击 `雪谷寻星.exe`。已包含运行环境。想玩文字版可双击 `控制台版.cmd`。
 - **Java 版**　需要 Java 8 或更高版本。下载 `SnowValley.jar`，在所在目录运行 `java -jar SnowValley.jar`。文字版使用 `java -jar SnowValley.jar --console`。
 
-图形版会自动保存进度、最高分和解谜记录。存档位于用户目录下的 `.snowvalley/snowtrail.properties`。文字版只保留本次运行的进度。游戏全程离线，声音默认关闭，可在封面开启。
+图形版会分别保存雪橇和经典冒险进度，也会保存最快路线、明信片与练习记录。存档位于用户目录下的 `.snowvalley/snowtrail.properties`。文字版沿用经典寻宝和练习，只保留本次运行的进度。游戏全程离线。按 F11 切换全屏，默认关闭声音，在封面或雪道按 M 开启。封面可用上下方向键选择，Enter 确认。已公开的历史构建见 [GitHub Releases](https://github.com/MavorX/SnowValley/releases)。
 
-## 第一次送信
+![小禾在窗前写下圣诞来信，附上两处车票线索](docs/letter.png)
 
-点红邮筒取信，照着信里的两张照片去雪地找车票。到白桦旧林后，你可以选择修哪座桥。这会决定你在冰湖上遇到的是一排引灯，还是三面雪旗。
+## 经典冒险
 
-三站共有 36 个探索地点。每站都藏着一片遗失的合影，集齐后把回信送到小禾手里，就能解锁隐藏画面。想单独解谜，可以从主菜单进入「谜题挑战」，或在「解谜手记」里按站点挑选 40 道谜题。
+在主菜单点「经典冒险」或按 1，进入步行寻宝。点红邮筒取信，照着信里的两张照片去雪地找车票。到白桦旧林后，你可以选择修哪座桥。这会决定你在冰湖上遇到的是一排引灯，还是三面雪旗。
+
+三站共有 36 个探索地点。每站都藏着一片遗失的合影，集齐后把回信送到小禾手里，就能解锁隐藏画面。从主菜单进入「驿站手记」可按站点挑选 40 道谜题，也可以直接按 2 开始整轮挑战，按 3 查看手记。
+
+![兔子和狐狸在钟楼驿站的雪地探险](docs/town.png)
 
 | 操作 | 鼠标或键盘 |
 | --- | --- |
@@ -29,13 +54,17 @@
 | 查看地图、地名 | M 打开地图，V 切换地名 |
 | 查看行囊、恢复状态 | B 打开行囊，H 喝热可可，R 回营恢复体力 |
 | 查看指南、暂停 | F1 查看指南，Esc 暂停或返回 |
+| 全屏与窗口 | F11 切换，也可用封面和暂停界面右下角的按钮 |
+| 本局记录 | T 打开，或点击屏幕下方的积分 |
+
+![极光冰湖和还没点亮的灯塔](docs/lake.png)
 
 ## 从源码运行
 
-项目使用 Java Swing，无第三方 Java 依赖。安装 JDK 后，在 Windows 下双击 `run.cmd` 启动图形版，或双击 `console.cmd` 启动文字版。运行 `.\run.cmd test` 可以检查游戏规则、存档、寻路和界面操作。
+项目使用 Java Swing，无第三方 Java 依赖。安装 JDK 后，在 Windows 下双击 `run.cmd` 启动图形版，或双击 `console.cmd` 启动文字版。运行 `.\run.cmd test` 可以检查游戏规则、两条雪道、跨帧率计时、中途读档、纪录纸鹤、寻路、界面操作以及不同窗口尺寸下的题目和填空输入。Ant 构建可运行 `ant verify`，输出 `build/SnowValley.jar`。
 
 也可将项目作为现有 Java 项目导入 Eclipse，运行 `snowvalley.ChristmasAdventure`。源码位于 `src/`，游戏画面、音效、字体和谜题位于 `resources/`，回归测试位于 `test/`。
 
 ## 字体与素材
 
-场景、角色与题字使用图像生成工具制作，音乐和音效由 Sound 生成并剪辑。游戏内使用[霞鹜文楷屏幕阅读版](https://github.com/lxgw/LxgwWenKai-Screen/releases/tag/v1.530)和 [Bree Serif](https://github.com/google/fonts/tree/main/ofl/breeserif)。两款字体的 SIL Open Font License 随字体保存在 [resources/fonts](resources/fonts)。
+雪橇、地貌、回信插画与声音见[雪道美术档案](docs/sleigh-art.md)。经典冒险的场景、角色、图标与题字见[极光版美术档案](docs/art-direction.md)。界面优先使用系统已有的 Noto Serif SC、微软雅黑和 Georgia。信件使用[霞鹜文楷屏幕阅读版](https://github.com/lxgw/LxgwWenKai-Screen/releases/tag/v1.530)，缺少系统字体时会使用随附的文楷与 [Bree Serif](https://github.com/google/fonts/tree/main/ofl/breeserif)。随附字体的 SIL Open Font License 保存在 [resources/fonts](resources/fonts)。

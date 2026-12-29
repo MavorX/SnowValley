@@ -46,6 +46,15 @@
         <java classname="snowvalley.ui.ControlsTest" dir="${out}" fork="true" failonerror="true">
             <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
         </java>
+        <java classname="snowvalley.ui.LayoutTest" dir="${out}" fork="true" failonerror="true">
+            <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
+        </java>
+        <java classname="snowvalley.core.SleighTest" dir="${out}" fork="true" failonerror="true">
+            <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
+        </java>
+        <java classname="snowvalley.ui.SleighControlsTest" dir="${out}" fork="true" failonerror="true">
+            <classpath><pathelement location="${tests}"/><pathelement location="${archive}"/></classpath>
+        </java>
     </target>
     <target name="verify" depends="test"/>
     <target name="run" depends="jar"><java jar="${archive}" fork="true" failonerror="true"/></target>

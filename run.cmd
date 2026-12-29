@@ -23,7 +23,7 @@ if errorlevel 1 goto failed
 exit /b 0
 
 :test
-for %%C in (core.RegressionTest core.JournalTest world.WorldTest ui.ControlsTest) do (
+for %%C in (core.RegressionTest core.JournalTest world.WorldTest ui.ControlsTest ui.LayoutTest core.SleighTest ui.SleighControlsTest) do (
     "%JAVA%" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -cp "bin;resources" snowvalley.%%C
     if errorlevel 1 goto failed
 )

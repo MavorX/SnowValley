@@ -65,6 +65,14 @@ final class GameAudio {
         });
     }
 
+    void stop(String name) {
+        if(!enabled)return;
+        worker.execute(() -> {
+            Clip clip=clips.get(name);
+            if(clip!=null)clip.stop();
+        });
+    }
+
     private Clip load(String name) {
         if (clips.containsKey(name)) {
             return clips.get(name);

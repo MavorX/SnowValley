@@ -18,77 +18,80 @@ final class TravelPages {
 
     static void atlas(PaintKit p, GameSession game, int page, boolean tracks, boolean findingFuel) {
         PostRoute route = game.route();
-        p.sheet(route.visited(page) ? p.art.mapFolio.get() : p.art.folio.get());
-        Region region = Region.ALL[page];
-        p.sprite(p.art.tools[4], 113, 101, 54);
-        p.title("雪谷地图", 156, 119, 39, INK);
-        p.link("back", "收起   M", 966, 80, 124, false);
-        for (int i = 0; i < Region.ALL.length; i++) {
-            int x = 437 + 190 * i;
-            boolean over = p.hit("area" + i, x - 85, 60, 171, 83);
-            p.sprite(p.art.names[i], x, 97, over ? 124 : 115);
-            if (i == page) { p.icon(Art.GLINT, x - 71, 97, 17); }
-            if (!route.visited(i)) { p.center("未开通", x, 133, 15, MUTED, false); }
-            else if (i == game.area()) { p.center("所在地", x, 133, 15, GREEN, true); }
+        Region region=Region.ALL[page];
+        p.page(page,"POST  ROUTE","雪谷地图");
+        p.exit("back","收起地图","M");
+        for(int i=0;i<Region.ALL.length;i++) {
+            int cx=417+191*i;
+            p.tab("area"+i,Region.ALL[i].name,cx,177,i==page);
+            if(!route.visited(i)) { p.glyph(Glyph.LOCK,cx-65,105,16,MUTED); }
+            else if(i==game.area()) { p.glyph(Glyph.PIN,cx-65,105,17,GREEN); }
         }
-        if (!route.visited(page)) {
-            p.icon(page == 1 ? Art.SLED : Art.TOWER, 600, 335, 163);
-            p.brush("这段邮路还没开通", 600, 480, 34, INK);
-            p.center(route.barrier(page), 600, 540, 21, MUTED, false);
-            p.button("area" + route.objectiveArea(), "查看当前任务", "", 600, 685, 246);
+        if(!route.visited(page)) {
+            p.glyph(Glyph.LOCK,600,296,76,GOLD);
+            p.brush("这段邮路还没开通",600,413,35,INK);
+            p.center(route.barrier(page),600,481,20,MUTED,false);
+            p.button("area"+route.objectiveArea(),"查看当前任务","",600,632,260);
             return;
         }
-        BufferedImage map = p.art.landscape(page, route);
-        int sky = page == 1 ? 78 : 24;
-        p.g.drawImage(map, 139, 268, 614, 523, 0, sky, 1536, sky+851, null);
-        int total = region.explored(game.map());
-        p.text(region.name + "   已挖 " + total + " / 12 处", 107, 677, 21, INK, false);
-        boolean here = page == game.area();
-        if (tracks && here) {
-            footprints(p, game, region, findingFuel);
-            p.action("footprints", "看线索   Tab", 927, 681, 293, true);
+        BufferedImage map=p.art.landscape(page,route);
+        int mx=69,my=232,mw=546,mh=364;
+        p.plate(map,mx,my,mw,mh,false);
+        int total=region.explored(game.map());
+        p.title(region.name,66,204,23,INK);
+        p.right("已挖   "+total+" / 12 处",619,203,17,GOLD,false);
+        p.line(649,200,649,603,LINE);
+        boolean here=page==game.area();
+        if(tracks&&here) {
+            footprints(p,game,region,findingFuel);
+            p.action("footprints","看线索   Tab",927,681,293,true);
             return;
         }
-        // 缩略地图和现场共用地点边界。在缩图上选中实物，同样需实际走到那里。
         int hover=-1;
-        if (here) {
-            for (int n=0;n<Region.SITES;n++) {
-                int i = SceneSites.layer(page,n);
+        if(here) {
+            for(int n=0;n<Region.SITES;n++) {
+                int i=SceneSites.layer(page,n);
                 java.awt.Rectangle r=SceneSites.bounds(region.id(i));
-                int x=139+(int)Math.round(r.x*(475.0/1536));
-                int y=268+(int)Math.round((r.y-sky)*(255.0/851));
-                int w=(int)Math.round(r.width*(475.0/1536));
-                int h=(int)Math.round(r.height*(255.0/851));
-                if (p.hit("mapSpot"+i,x,y,w,h)) { hover=region.id(i); }
+                int x=mx+(int)Math.round(r.x*(mw/1536.0)),y=my+(int)Math.round(r.y*(mh/1024.0));
+                int w=(int)Math.round(r.width*(mw/1536.0)),h=(int)Math.round(r.height*(mh/1024.0));
+                if(p.hit("mapSpot"+i,x,y,w,h)) {
+                    hover=region.id(i);
+                    p.frame(x,y,w,h,GOLD);
+                    p.rect(x,y,w,h,alpha(GOLD,33));
+                } else if(SceneSites.finished(game,region.id(i))) {
+                    p.gem(x+w/2,y+h/2,10,alpha(NIGHT,203),true);
+                    p.glyph(Glyph.CHECK,x+w/2,y+h/2,13,GREEN);
+                }
             }
         }
+        p.line(680,422,1125,422,LINE);
         boolean active=page==route.objectiveArea();
         if (active) {
-            p.icon(Art.MAIL,685,250,41);
-            p.title(PictureClues.task(game),721,258,25,RED);
+            p.glyph(Glyph.LETTER,700,221,29,GOLD);
+            p.title(PictureClues.task(game),732,229,25,GOLD);
             int[] clues=PictureClues.places(game);
             if (route.onIce()) {
-                PictureClues.flagSeal(p,route,740,339,76);
-                p.brush("找旗面上的图案",923,329,22,INK);
-                p.center("系错可以再试，不扣体力",918,361,17,GREEN,true);
+                PictureClues.flagSeal(p,route,740,313,76);
+                p.brush("找旗面上的图案",923,298,22,INK);
+                p.center("系错可以再试，不扣体力",918,336,17,GREEN,true);
             } else {
                 for (int i=0;i<clues.length;i++) {
-                    int id=clues[i], x=clues.length==2 ? 766+i*199 : 758;
+                    int id=clues[i], x=clues.length==2 ? 786+i*222 : 781;
                     boolean found=SceneSites.finished(game,id);
-                    PictureClues.photo(p,game,id,x,335,159,found);
+                    PictureClues.photo(p,game,id,x,311,179,found);
                     if (clues.length==1) {
-                        p.brush(SceneSites.name(id),958,325,26,INK);
-                        p.center(route.stop()==Stop.CLOCK?"答题换钥匙":"在地图中找一找",953,358,17,GREEN,false);
+                        p.brush(SceneSites.name(id),991,298,26,INK);
+                        p.center(route.stop()==Stop.CLOCK?"答题换钥匙":"在地图中找一找",989,338,17,GREEN,false);
                     } else {
-                        p.center(found ? "已找到" : SceneSites.name(id),x,405,18,found?GREEN:INK,true);
+                        p.center(found ? "已找到" : SceneSites.name(id),x,393,18,found?GREEN:INK,true);
                     }
                 }
             }
             if (clues.length<2) {
-                p.fit(route.onIce()?route.stop().hint:PictureClues.nudgeForMap(game),674,413,402,18,MUTED,false);
+                p.fit(route.onIce()?route.stop().hint:PictureClues.nudgeForMap(game),682,398,449,17,MUTED,false);
             }
         } else {
-            p.icon(route.delivered()?Art.CHEST:Art.SLED,689,258,52);
+            p.glyph(route.delivered()?Glyph.COMPASS:Glyph.MAP,701,258,34,GOLD);
             p.title(route.delivered()?"自由探索":"返回送信路线",734,268,26,RED);
             if (route.delivered()) {
                 p.paragraph("信已送到。挖完全部 36 处宝藏会自动结算，也可以随时在行囊里结算。",673,325,396,20,32,MUTED,false);
@@ -98,16 +101,16 @@ final class TravelPages {
                 p.button("area"+area,"查看那一站","",859,381,237);
             }
         }
-        p.sprite(p.art.finds.get(2),690,470,49);
-        p.title("合影碎片  "+game.trail().photos()+" / 3",725,479,24,GREEN);
-        p.right("支线",1063,477,18,GOLD,true);
-        p.fit(game.trail().photoHint(page),670,528,414,19,INK,false);
-        p.text(game.trail().photos()==3 ? "拼齐了，结算后可以珍藏合影。" : "每站一片，集齐可以看到隐藏结局。",670,569,18,MUTED,false);
+        p.glyph(Glyph.PHOTO,700,470,28,GREEN);
+        p.title("合影碎片  "+game.trail().photos()+" / 3",730,479,24,GREEN);
+        p.right("支线",1115,477,18,GOLD,true);
+        p.fit(game.trail().photoHint(page),684,528,445,18,INK,false);
+        p.text(game.trail().photos()==3 ? "拼齐了，结算后可以珍藏合影。" : "每站一片，集齐可以看到隐藏结局。",684,569,18,MUTED,false);
         if (!here) {
             p.button("travel", "乘雪橇前往", "", 932, 679, 244);
             p.text("回到该站营地，不花金币或体力。", 107, 712, 17, MUTED, false);
         } else {
-            p.text(hover<0?"点左图里的景物，回到现场探索。":SceneSites.verb(game,hover),107,712,18,hover<0?MUTED:RED,false);
+            p.text(hover<0?"点左图里的景物，回到现场探索。":SceneSites.verb(game,hover),68,684,18,hover<0?MUTED:GOLD,false);
             p.button("footprints","已发现的地点","",914,682,272);
         }
     }
@@ -127,19 +130,19 @@ final class TravelPages {
 
     private static void footprints(PaintKit p, GameSession game, Region region, boolean findingFuel) {
         GameMap state = game.map();
-        p.title(findingFuel ? "找木材或宝石" : "沿着足迹回访", 664, 262, 26, INK);
+        p.title(findingFuel ? "找木材或宝石" : "沿着足迹回访", 681, 240, 26, INK);
         String tip = findingFuel ? supplyTip(game, region) : "点地名让狐狸带路，到达后点实物。";
         int count = 0;
         for (int i = 0; i < Region.SITES; i++) {
             int id = region.id(i);
             if (!game.route().accessible(id) || !state.known(id)) { continue; }
-            int x = 665 + (count / 6) * 203, y = 304 + (count % 6) * 41;
+            int x = 685 + (count / 6) * 219, y = 304 + (count % 6) * 41;
             count++;
             boolean over = p.hit("pin" + i, x - 7, y - 21, 184, 40);
             boolean dug = state.isDug(id % 6, id / 6);
             RandomEvent clue = state.visibleEvent(id % 6, id / 6);
             p.title(region.names[i], x, y + 7, 19, over ? RED : dug ? MUTED : INK);
-            if (dug) { p.icon(Art.CHECK, x + 129, y, 22); }
+            if (dug) { p.glyph(Glyph.CHECK,x+129,y,19,GREEN); }
             else if (clue != null) { p.icon(clueIcon(clue), x + 129, y, 25); }
             if (over) {
                 String condition = game.obstruction(id);
@@ -151,10 +154,10 @@ final class TravelPages {
             }
         }
         if (count == 0) {
-            p.sprite(p.art.fox[13], 866, 385, 146);
+            p.sprite(p.art.cast[2], 866, 385, 146);
             p.center("先去雪地走走，记下附近的地名。", 861, 493, 19, MUTED, false);
         }
-        p.fit(tip, 664, 573, 413, 18, GREEN, false);
+        p.fit(tip, 681, 573, 448, 18, GREEN, false);
         p.text("金币 " + game.player().coins() + " 枚。打勾的地点已挖过。", 107, 712, 17, MUTED, false);
     }
 
@@ -169,15 +172,19 @@ final class TravelPages {
         }
     }
 
-    static void pause(PaintKit p, String sound) {
-        p.sheet(p.art.note.get());
-        p.sprite(p.art.scout[13], 550, 174, 142);
-        p.icon(34, 655, 204, 79);
-        p.brush("旅途暂停", 600, 306, 41, INK);
-        p.button("back","继续旅途","",600,390,280);
-        p.action("help", "旅行指南", 600, 457, 280, false);
-        p.action("sound", sound, 600, 524, 280, false);
-        p.action("home", "保存并返回主菜单", 600, 591, 311, false);
-        p.center("按 Esc 继续旅途。暂停期间不会消耗体力。", 600, 682, 18, MUTED, false);
+    static void pause(PaintKit p,String sound) {
+        p.plain(p.art.refuge.get());
+        p.fade(p.left,0,595,800,alpha(DEEP,114),alpha(DEEP,0),true);
+        int x=277-p.wing/3;
+        p.spaced("BY  THE  FIRE",x,150,15,GOLD);
+        p.brush("旅途暂停",x,222,46,WHITE);
+        p.line(x-118,277,x-14,277,alpha(GOLD,134));
+        p.line(x+14,277,x+118,277,alpha(GOLD,134));
+        p.spark(x,277,9,GOLD);
+        p.button("back","继续旅途","",x,358,274);
+        p.action("help","旅行指南",x,440,274,false);
+        p.action("sound",sound,x,510,274,false);
+        p.action("home","保存并返回主菜单",x,580,316,false);
+        p.center("按 Esc 继续旅途。暂停期间不会消耗体力。",x,695,16,MUTED,false);
     }
 }

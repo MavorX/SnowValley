@@ -4,7 +4,7 @@ import static snowvalley.ui.PaintKit.*;
 
 /** 旅行指南按玩家此刻想做的事情分成三页，每页只保留三个问题。 */
 final class TravelGuide {
-    private static final String[] TABS={"启程","挖宝","答题"};
+    private static final String[] TABS={"徒步","挖宝","答题","雪橇"};
     private static final String[][] TOPICS={
         {"怎么开始？","怎么移动和挖宝？","看不出能点哪里？"},
         {"雪下藏着什么？","怎么避开薄冰？","受伤或体力不足？"},
@@ -30,25 +30,27 @@ final class TravelGuide {
     private TravelGuide() {
     }
 
+    static void tabs(PaintKit p,int page) {
+        for(int i=0;i<4;i++) {
+            int id=(i+3)%4;
+            p.tab("guide"+id,TABS[id],355+149*i,124,page==id);
+        }
+    }
+
     static void draw(PaintKit p,int page) {
-        p.sheet(p.art.folio.get());
-        p.icon(Art.LANTERN,123,107,68);
-        p.title("旅行指南",177,123,40,INK);
-        for (int i=0;i<3;i++) {
-            int x=468+148*i;
-            boolean hot=i!=page && p.hit("guide"+i,x-60,77,119,60);
-            if (i==page) { p.icon(Art.GLINT,x-50,107,21); }
-            p.brush(TABS[i],x,107,i==page?28:24,i==page?RED:hot?GREEN:MUTED);
+        if(page==3){SleighPages.manual(p,true);return;}
+        p.page(page,"FIELD  GUIDE","旅行指南");
+        tabs(p,page);
+        p.exit("back","返回","Esc");
+        p.plate(p.art.panel(page==0?1:page==1?3:0),72,206,358,406,false);
+        for(int i=0;i<3;i++) {
+            int y=234+i*144;
+            p.number("0"+(i+1),485,y,18,GOLD);
+            p.title(TOPICS[page][i],529,y,24,INK);
+            p.paragraph(TEXT[page][i],530,y+42,583,18,30,MUTED,false);
+            if(i<2) { p.line(530,y+97,1121,y+97,LINE); }
         }
-        p.link("back","返回   Esc",949,87,137,false);
-        if (page==0) { p.sprite(p.art.stamps.get(0),276,393,356); }
-        if (page==1) { p.sprite(p.art.vignettes.get(0),276,389,302); }
-        if (page==2) { p.sprite(p.art.stamps.get(2),276,393,356); }
-        for (int i=0;i<3;i++) {
-            int y=239+i*142;
-            p.title(TOPICS[page][i],516,y,25,INK);
-            p.paragraph(TEXT[page][i],516,y+42,573,20,31,MUTED,false);
-        }
-        p.center(NOTES[page],601,697,20,GREEN,false);
+        p.rule(69,656,1068);
+        p.text(NOTES[page],71,710,18,GOLD,false);
     }
 }
