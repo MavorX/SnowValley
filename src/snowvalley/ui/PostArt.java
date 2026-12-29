@@ -1,7 +1,5 @@
 package snowvalley.ui;
 
-import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -21,7 +19,7 @@ final class PostArt {
         return t;
     });
     private BufferedImage[] items;
-    private BufferedImage boat, logo, paper, icon, mitten;
+    private BufferedImage boat, logo, paper, icon, mitten, photo;
 
     PostArt() {
         plate("cover");
@@ -43,7 +41,7 @@ final class PostArt {
             BufferedImage pic=plates.get(key);
             if (pic!=null) return pic;
         }
-        BufferedImage made=Art.load("post-"+key);
+        BufferedImage made=Art.load("print/"+key);
         synchronized(plates) {
             BufferedImage other=plates.get(key);
             if (other!=null) return other;
@@ -56,16 +54,16 @@ final class PostArt {
     BufferedImage item(int index) {
         if (index==6) {
             if (mitten==null) {
-                BufferedImage raw=Art.trim(Art.load("post-mitten"),155);
+                BufferedImage raw=Art.trim(Art.load("print/mitten"),155);
                 mitten=Art.resize(raw,224,224*raw.getHeight()/raw.getWidth());
             }
             return mitten;
         }
         if (items==null) {
-            BufferedImage image=Art.load("post-props");
+            BufferedImage image=Art.load("print/props");
             items=new BufferedImage[6];
             for (int i=0;i<6;i++) {
-                BufferedImage crop=image.getSubimage(i%3*512+12,i/3*512+12,488,488);
+                BufferedImage crop=image.getSubimage(i%3*512+4,i/3*512+4,504,504);
                 items[i]=Art.trim(crop,165);
             }
         }
@@ -74,35 +72,24 @@ final class PostArt {
 
     BufferedImage skiff() {
         if (boat==null) {
-            BufferedImage image=Art.trim(Art.load("post-skiff"),180);
+            BufferedImage image=Art.trim(Art.load("print/skiff"),180);
             boat=Art.resize(image,680,(int)Math.round(680.0*image.getHeight()/image.getWidth()));
         }
         return boat;
     }
 
-    /** 对标题的字形做一次漏墨处理，小字号保留完整笔画。 */
+    /** 同一张合影同时装进壁炉上的相框和可以翻转的照片。 */
+    BufferedImage portrait() {
+        if (photo==null) {
+            BufferedImage source=plate("family");
+            int span=(int)(source.getHeight()*.84);
+            photo=Art.resize(source.getSubimage((source.getWidth()-span)/2,0,span,source.getHeight()),242,288);
+        }
+        return photo;
+    }
+
     BufferedImage title() {
-        if (logo!=null) return logo;
-        logo=new BufferedImage(1120,380,BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g=logo.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        Font face=PaintKit.display(318);
-        g.setFont(face);
-        g.setColor(new Color(0x172826));
-        for (int i=0;i<3;i++) {
-            String ch="退信所".substring(i,i+1);
-            g.drawString(ch,196+i*366-g.getFontMetrics().stringWidth(ch)/2,302);
-        }
-        g.dispose();
-        int seed=0x69b87f;
-        for (int y=0;y<logo.getHeight();y++) for (int x=0;x<logo.getWidth();x++) {
-            int argb=logo.getRGB(x,y);
-            if ((argb>>>24)==0) continue;
-            seed=1664525*seed+1013904223;
-            int r=seed>>>24;
-            if (r<19) logo.setRGB(x,y,(r*13<<24)|(argb&0xffffff));
-            if (r==0&&x>1) logo.setRGB(x-1,y,0);
-        }
+        if (logo==null) logo=Art.trim(Art.load("print/title"),172);
         return logo;
     }
 

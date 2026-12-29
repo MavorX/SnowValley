@@ -18,9 +18,9 @@ import java.awt.image.BufferedImage;
 /** 场景、前景、物件和拾取区域共用原画坐标。 */
 final class PostInk implements AutoCloseable {
     static final int W=1672, H=941;
-    static final Color INK=new Color(0x192826), BLACK=new Color(0x201b17), DARK=new Color(0x102623),
-        BONE=new Color(0xffecc6), PAPER=new Color(0xf4dab0), BRASS=new Color(0xe3b276),
-        SEPIA=new Color(0x735039), RED=new Color(0x942f1e), VERMILION=new Color(0xbb3f25);
+    static final Color INK=new Color(0x062737), BLACK=new Color(0x041e2b), DARK=new Color(0x001f30),
+        BONE=new Color(0xffedcb), PAPER=new Color(0xffdfaa), BRASS=new Color(0xfcb846),
+        SEPIA=new Color(0x72472b), RED=new Color(0x9e2918), VERMILION=new Color(0xe43818);
     static final double TAU=Math.PI*2;
     private static final Font ROMAN=new Font("Georgia",Font.PLAIN,25);
     final PaintKit p;
@@ -50,7 +50,7 @@ final class PostInk implements AutoCloseable {
     void base(String key) {
         BufferedImage image=art.plate(key);
         p.art.pages.draw(p,image,912,q->{
-            q.g.setColor(new Color(0x101817));
+            q.g.setColor(new Color(0x031e2a));
             q.g.fillRect(q.left,0,q.width,800);
             int h=(int)Math.round(H*q.width/(double)W);
             q.g.drawImage(image,q.left,(800-h)/2,q.width,h,null);
@@ -98,7 +98,8 @@ final class PostInk implements AutoCloseable {
     void tag(String s,int cx,int cy,Font f) {
         int w=g.getFontMetrics(f).stringWidth(s)+40,h=f.getSize()+19;
         int x=cx-w/2,y=cy-h/2;
-        poly(rgba(INK,237),x-2,y+1,x+w-2,y-1,x+w+2,y+h-2,x+1,y+h+1);
+        poly(rgba(DARK,235),x-4,y+1,x+w,y,x+w+2,y+h,x-2,y+h-1);
+        line(x+2,y+4,x+2,y+h-5,1.6,rgba(BRASS,171));
         center(s,cx,cy+f.getSize()/3,f,BONE);
     }
 
@@ -131,7 +132,7 @@ final class PostInk implements AutoCloseable {
     /** 用书页本身的纸纹做信纸，短边轻微不齐。 */
     void paper(int x,int y,int w,int h) {
         Shape paper=path(x,y+2,x+w/3,y-1,x+w-2,y,x+w+1,y+h-3,x+w/2,y+h,x,y+h-1,x+2,y+h/4);
-        g.translate(7,9);g.setColor(rgba(BLACK,119));g.fill(paper);g.translate(-7,-9);
+        g.translate(9,12);g.setColor(rgba(BLACK,190));g.fill(paper);g.translate(-9,-12);
         Paint old=g.getPaint();
         g.setPaint(new TexturePaint(art.paper(),new Rectangle(x,y,w,h)));
         g.fill(paper);g.setPaint(old);
@@ -159,7 +160,10 @@ final class PostInk implements AutoCloseable {
     void prop(int i,int x,int y,int size) {
         BufferedImage im=art.item(i);
         int w=(int)Math.round(size*Math.min(1.0,im.getWidth()/(double)im.getHeight()));
-        image(p.art.detailLevel(im,size*g.getTransform().getScaleX()),x,y,w);
+        // 旋转会改变每个轴在屏幕上的投影，但轴本身的长度并不会随角度缩短。
+        AffineTransform view=g.getTransform();
+        double scale=Math.hypot(view.getScaleX(),view.getShearY());
+        image(p.art.detailLevel(im,size*scale),x,y,w);
     }
     void dateMark(int x,int y,int diameter,int year,double angle,boolean waves) {
         AffineTransform save=g.getTransform();

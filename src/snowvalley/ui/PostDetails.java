@@ -50,7 +50,7 @@ final class PostDetails {
     private void listen(PostInk k,PostGame a) {
         boolean daughter=a.view==PostGame.View.PHONE;
         k.base(daughter?"call":"father");
-        if (daughter) PostWeather.snow(k,717,83,347,544,31,2);
+        if (daughter) PostWeather.snow(k,716,110,332,479,21,3);
         else PostWeather.bubbles(k,735,938,26);
         String[][] dialogue=a.dialogue();
         String[] text=dialogue[a.frame];
@@ -171,7 +171,7 @@ final class PostDetails {
 
     private void clock(PostInk k,PostGame a) {
         k.base("dial");
-        int cx=826,cy=466;
+        int cx=821,cy=457;
         AffineTransform saved=k.g.getTransform();
         String[] numerals={"XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"};
         for (int i=0;i<60;i++) {
@@ -189,7 +189,7 @@ final class PostDetails {
         double m=a.is(WARM)?7:10+1./6;
         double n=a.is(WARM)?10+1./6:7;
         double h=m+(n-m)*f;
-        k.latin("S N O W     V A L L E Y",cx,350,21,SEPIA);
+        k.latin("S N O W     V A L L E Y",cx,344,21,SEPIA);
         clockHand(k,cx,cy,h*TAU/12,178,12);
         clockHand(k,cx,cy,(h%1)*TAU,308,8);
         k.disk(cx,cy,21,BLACK);k.disk(cx,cy,12,BRASS);k.disk(cx,cy,6,BLACK);
@@ -198,7 +198,7 @@ final class PostDetails {
         k.poly(BRASS,cx-6,cy+148,cx+6,cy+148,cx+6,cy+160,cx-6,cy+160);
         boolean ready=a.has(Item.KEY)||a.is(WOUND);
         if (ready) {
-            double angle=rotating?TAU*f:a.turn;
+            double angle=a.rotation();
             k.g.rotate(angle,cx,cy+154);
             k.prop(PostArt.KEY,cx,cy+102,131);
             k.g.setTransform(saved);
@@ -257,7 +257,7 @@ final class PostDetails {
         k.hand("获救",949,316,30,SEPIA);k.hand("梁禾　　八岁",1090,316,34,INK);
         k.hand("失踪",949,391,30,SEPIA);k.hand("梁舟　　三十八岁",1090,391,32,RED);
         k.line(925,439,1355,439,1.5,SEPIA);
-        k.middle("夹页里，是当晚没送出的停航单。",1139,494,27,BLACK);
+        if (a.is(READ)) k.middle("夹页里，是当晚没送出的停航单。",1139,494,27,BLACK);
         if (a.is(ORDER)) k.title("已取走",1130,630,39,SEPIA);
         else if (a.is(READ)) {
             boolean hot=k.target("collect",927,516,412,227,"带走停航单",false);
@@ -272,7 +272,7 @@ final class PostDetails {
         } else {
             blot.paint(k,a);
             k.target("smudge",872,218,532,489,"擦去水渍",false);
-            k.tag("在右页来回擦拭，或点一下墨迹",836,876,PaintKit.handwriting(27));
+            k.tag("擦去右页的墨迹，或点一下鱼影",836,876,PaintKit.handwriting(27));
         }
         if (!a.is(WARM)) {
             PostWeather.bubbles(k,20,127,10);PostWeather.bubbles(k,1512,160,8);
@@ -339,7 +339,7 @@ final class PostDetails {
         double phase=a.motion==POST?ease(a.progress):0;
         double lift=a.motion==POST?a.pull+(1-a.pull)*phase:a.pull;
         Shape clip=k.g.getClip();
-        k.g.clipRect(491,414,693,525);
+        k.g.clipRect(491,431,693,508);
         int y=(int)(536-172*lift-326*phase);
         k.paper(540,y,592,291);
         k.hand("雪谷渡口",585,y+81,29,SEPIA);
@@ -348,7 +348,7 @@ final class PostDetails {
         k.dateMark(1015,y+94,149,year,-.21,false);
         k.g.setClip(clip);
         if (phase>0) {
-            k.g.setColor(rgba(BLACK,(int)(phase*88)));k.g.fillRect(505,413,667,31);
+            k.g.setColor(rgba(BLACK,(int)(phase*88)));k.g.fillRect(505,431,667,35);
         }
         if (a.motion!=POST) {
             k.hit("send",481,360,697,483);

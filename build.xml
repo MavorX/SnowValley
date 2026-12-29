@@ -9,11 +9,11 @@
         <mkdir dir="${classes}"/>
         <javac srcdir="src" destdir="${classes}" encoding="UTF-8" debug="true"
                source="1.8" target="1.8" release="8" includeantruntime="false"/>
-        <copy todir="${classes}"><fileset dir="resources"/></copy>
+        <copy todir="${classes}"><fileset dir="resources" excludes="art/post-*.png"/></copy>
     </target>
 
     <target name="jar" depends="compile">
-        <jar destfile="${archive}" basedir="${classes}">
+        <jar destfile="${archive}" basedir="${classes}" excludes="art/post-*.png">
             <manifest><attribute name="Main-Class" value="snowvalley.ChristmasAdventure"/></manifest>
         </jar>
     </target>
@@ -21,7 +21,7 @@
     <!-- 单文件 JAR 仍内嵌字库。免安装版把字体随应用放置，可在没有可写系统临时目录时直接读取。 -->
     <target name="portable" depends="compile">
         <mkdir dir="${out}/app"/>
-        <jar destfile="${out}/app/SnowValley.jar" basedir="${classes}" excludes="fonts/**">
+        <jar destfile="${out}/app/SnowValley.jar" basedir="${classes}" excludes="fonts/**,art/post-*.png">
             <manifest>
                 <attribute name="Main-Class" value="snowvalley.ChristmasAdventure"/>
                 <attribute name="Class-Path" value="./"/>

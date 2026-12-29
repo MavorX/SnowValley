@@ -78,7 +78,40 @@ public final class PostControlsTest {
     private void moveBy(int dx,int dy) {
         x+=dx;y+=dy;game.pointer(x,y);tick(48);
     }
+    /** 同一图案转动四分之一圈，物理尺寸没有变，轮廓不应突然变虚。 */
+    private long contour(int index,int quarterTurns) {
+        BufferedImage sample=new BufferedImage(256,256,BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g=sample.createGraphics();
+        g.translate(111,0);
+        try (PostInk ink=new PostInk(new PaintKit(g,art,0,-1,-1,hits,111),game.art)) {
+            ink.g.setTransform(new java.awt.geom.AffineTransform());
+            ink.g.rotate(quarterTurns*Math.PI*.5,128,128);
+            ink.prop(index,128,128,140);
+        } finally {g.dispose();}
+        long result=0;
+        for (int j=1;j<256;j++) for (int i=1;i<256;i++) {
+            int value=sample.getRGB(i,j)>>>24;
+            int dx=value-(sample.getRGB(i-1,j)>>>24);
+            int dy=value-(sample.getRGB(i,j-1)>>>24);
+            result+=dx*dx+dy*dy;
+        }
+        return result;
+    }
+
+    private void rotations() {
+        for (int item:new int[]{PostArt.KEY,PostArt.GLASS}) {
+            long base=contour(item,0);
+            check(base>0,"empty sprite");
+            for (int quarter=1;quarter<=3;quarter++) {
+                long score=contour(item,quarter);
+                check(score>.90*base,"soft edge at "+quarter*90+" degrees, "+score+" vs "+base);
+            }
+        }
+        System.out.println("POST ART PASS  key and filter edges at 0/90/180/270 degrees");
+    }
+
     private void play() {
+        rotations();
         for (int extension:new int[]{0,40,87,111}) {
             wing=extension;paint();move("begin");move("legacy");move("fullscreen");move("audio");
         }

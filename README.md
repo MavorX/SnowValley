@@ -2,13 +2,15 @@
 
 一九九九年，湖边的邮局即将拆除。值最后一班夜的梁禾接到了一个电话。电话那头的小女孩，也叫梁禾。
 
-![湖边的来电](docs/退信所/电话.png)
+![湖边的来电](docs/退信所/套色版/电话.png)
+
+套色版用深蓝、湖绿和纸白区分空间，朱红点出电话、灯片和邮筒。可以查看[新旧画面对照](docs/退信所/套色版/新旧画面对照.png)、[试画与实际提示词](docs/印刷美术与提示词.md)或[现场演示路线](docs/退信所/现场演示.md)。
 
 ## 在两次冬天之间
 
 封面点「开始调查」。五个岸上地点从一开始就可以去。点左上角地名，在湖岸图上挑一座建筑，也可以沿两侧箭头往返。第六处地点在湖底。给钟上过弦后，拖动年份就能把同一处地方的两个冬天叠在一起。
 
-![在同一座候船厅里拉开两个年份](docs/退信所/两次冬天.png)
+![在同一座候船厅里拉开两个年份](docs/退信所/套色版/两次冬天.png)
 
 | 操作 | 鼠标或键盘 |
 | --- | --- |
@@ -23,7 +25,7 @@
 
 独立版请完整解压，双击 `退信所.exe`。它只包含这段故事，单独使用 `.snowvalley/deadletter.properties`。完整工程默认入口是《退信所》，共用工程手账中的独立槽位。
 
-`DeadLetter` 负责物件和时间状态，`PostGame` 管理手势和场景切换，`PostRooms`、`PostDetails`、`PostViews` 分别绘制六处现场、物件近景与菜单。测试入口是 `DeadLetterTest` 与 `PostControlsTest`。[画面与声音制作档案](docs/return-art.md)包含原图和音频的路径及生成说明。
+`DeadLetter` 负责物件和时间状态，`PostGame` 管理手势和场景切换，`PostRooms`、`PostDetails`、`PostViews` 分别绘制六处现场、物件近景与菜单。测试入口是 `DeadLetterTest` 与 `PostControlsTest`。正式画面位于 [resources/art/print](resources/art/print/)，旧版图片和原声音频的说明见[首版制作档案](docs/return-art.md)。
 
 ## 旧日故事 · 风雪回响
 

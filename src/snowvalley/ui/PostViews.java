@@ -33,18 +33,18 @@ final class PostViews {
     }
     private void cover(PostInk k,PostGame a) {
         k.base("cover");
-        snow(k,0,0,W,H,74,3);
-        birds(k,630,152,372,4,.024);
-        water(k,260,502,1160,399,70);
-        rings(k,1097,818,143,((k.t+310)%4930)/4100.,BONE);
-        blink(k,1496,263,7,true);
+        snow(k,0,0,W,H,44,3);
+        birds(k,693,171,325,4,.022);
+        water(k,535,509,963,374,49);
+        rings(k,1072,788,158,((k.t+310)%5150)/4150.,BONE);
+        blink(k,1505,272,6,true);
         int cx=391;
-        k.title("雪  谷  寻  星",cx,172,26,INK);
-        k.line(cx-206,162,cx-112,162,1.8,INK);k.line(cx+112,162,cx+206,162,1.8,INK);
-        k.disk(cx-210,162,3,RED);k.disk(cx+210,162,3,RED);
-        k.image(k.art.title(),cx,298,537);
-        k.latin("D E A D     L E T T E R     O F F I C E",cx,424,21,INK);
-        k.dateMark(654,366,119,1999,-.24,true);
+        k.title("雪  谷  寻  星",cx,139,24,INK);
+        k.line(cx-195,130,cx-103,130,1.8,INK);k.line(cx+103,130,cx+195,130,1.8,INK);
+        k.disk(cx-197,130,3,VERMILION);k.disk(cx+197,130,3,VERMILION);
+        k.image(k.art.title(),cx,256,516);
+        k.latin("D E A D    L E T T E R    O F F I C E",cx,377,20,INK);
+        k.dateMark(706,309,119,1999,-.24,true);
         String[] options=entries(a);
         int focus=a.focus<0?0:a.focus;
         int first=563;
@@ -69,9 +69,6 @@ final class PostViews {
                 k.prop(6,x+38,857,hot?90:77);
                 if (hot) k.describe("再添一碗");
             }
-        } else {
-            k.line(77,857,126,857,1.6,INK);
-            k.hand("湖岸邮路   ·   冬",144,865,22,INK);
         }
         if (!a.warning().isEmpty()) k.tag(a.warning(),W/2,806,PaintKit.handwriting(23));
         utility(k,a,true);
@@ -143,8 +140,8 @@ final class PostViews {
     private void chart(PostInk k,PostGame a) {
         k.base("chart");
         Place[] places={OFFICE,PIER,TOWER,HOUSE,WOODS,BELOW};
-        int[][] spots={{819,632,286,263,873},{1353,478,360,288,749},{1322,101,375,279,357},
-                {333,130,363,253,358},{260,423,289,381,777},{841,353,400,215,548}};
+        int[][] spots={{811,625,352,283,896},{1353,458,370,346,799},{1330,95,396,306,382},
+                {320,125,376,285,390},{255,435,306,390,810},{841,350,400,244,574}};
         for (int i=0;i<places.length;i++) {
             Place p=places[i];
             int[] r=spots[i];
@@ -164,11 +161,11 @@ final class PostViews {
                 k.line(cx-10,y-5,cx,y+7,4.8,RED);k.line(cx+10,y-5,cx,y+7,4.8,RED);
             }
         }
-        if (a.is(BEAM)) { k.disk(1299,150,6,VERMILION);blink(k,1299,150,8,true); }
+        if (a.is(BEAM)) { k.disk(1320,138,6,VERMILION);blink(k,1320,138,8,true); }
         if (a.is(BOAT)) k.image(k.art.skiff(),1015,415+(int)(2*Math.sin(k.t*.003)),105);
-        k.middle("湖 岸 邮 路",837,242,34,INK);
-        k.line(740,260,930,260,1.65,INK);
-        k.latin(a.is(WARM)?"1 9 7 9":"1 9 9 9",836,294,21,INK);
+        k.title("湖 岸 邮 路",837,251,35,BONE);
+        k.line(740,270,930,270,1.65,PAPER);
+        k.latin(a.is(WARM)?"1 9 7 9":"1 9 9 9",836,308,23,BONE);
         disc(k,1583,846,"back","收起湖岸图  M",0);
     }
 
@@ -205,7 +202,8 @@ final class PostViews {
     private void menu(PostInk k,PostGame a) {
         k.base("desk");
         k.paper(449,130,774,661);
-        k.title(a.view==RESET?"从头开始？":"退  信  所",836,250,55,INK);
+        if (a.view==RESET) k.title("从头开始？",836,250,55,INK);
+        else k.image(k.art.title(),836,215,251);
         k.line(570,293,1102,293,1.6,INK);
         if (a.view==RESET) {
             k.middle("会换掉当前的调查进度。",836,389,31,INK);
@@ -234,17 +232,17 @@ final class PostViews {
         boolean home=a.year==0,past=a.year!=1999;
         k.base(home?"home":past?"past":"today");
         if (home) {
-            snow(k,923,64,363,281,31,2);
-            steam(k,1024,555,30);steam(k,1224,635,16);
+            snow(k,1000,40,285,253,25,2);
+            steam(k,1031,674,21);steam(k,744,735,18);
         } else if (past) {
-            snow(k,700,100,260,282,42,3);
-            steam(k,880,585,30);
+            snow(k,853,52,245,302,31,3);
+            steam(k,886,649,23);
         } else {
-            rings(k,815,620,181,(k.t%4600)/4100.,BONE);
-            water(k,195,515,1102,394,67);birds(k,670,147,331,4,.027);
+            rings(k,807,649,181,(k.t%4600)/4100.,BONE);
+            water(k,637,521,744,366,41);birds(k,664,147,320,4,.024);
         }
         Color ink=past?BONE:INK, sub=past?BRASS:RED;
-        int x=108;
+        int x=78;
         double time=(k.t-a.mailed)/1000.;
         Composite old=k.tint(ease((time-.2)*1.3));
         k.print(home?"1999  /  12  /  24":past?"1979  /  12  /  24":"1999  /  12  /  24",x,180,roman(25),sub);
@@ -252,17 +250,17 @@ final class PostViews {
         k.line(x,322,x+147,322,2,sub);
         k.g.setComposite(old);
         String[] lines=home?new String[]{"那晚，她没去冰上找手套。","停航单在我口袋里，","一放就是二十年。","","「小禾，还喝汤吗？」"}:past?
-            new String[]{"父亲收到了停航单。","那一晚，他没有出船。","","第二天的寻人启事上，","换成了我的名字。"}:
+            new String[]{"父亲收到了停航单。","那一晚，他没有出船。","","第二天，寻人启事上","换成了我的名字。"}:
             new String[]{"退回的信，终于送到我手上。","那年冬天，父亲还是出了船。","","我终于想起，他把我推上岸时，","说的那句「到家就好」。"};
         for (int i=0;i<lines.length;i++) {
             old=k.tint(ease((time-1-i*.55)/.72));
-            k.hand(lines[i],x,403+i*56,31,ink);
+            k.hand(lines[i],x,396+i*54,30,ink);
             k.g.setComposite(old);
         }
         if (time>3.9) {
             old=k.tint(ease(time-3.9));
-            if (a.story!=null&&a.story.posted()) button(k,"again","重选邮戳",x+81,792,30,past);
-            button(k,"cover","回到封面",x+309,792,27,past);
+            if (a.story!=null&&a.story.posted()) button(k,"again","重选邮戳",x+84,792,30,past);
+            button(k,"cover","回到封面",x+267,792,27,past);
             k.g.setComposite(old);
         }
     }
@@ -317,7 +315,7 @@ final class PostViews {
             k.g.setTransform(save);
         }
         if (a.changing()) k.hover="";
-        if (a.highlight) k.tag("白点标出能碰的东西",836,66,PaintKit.handwriting(25));
+        if (a.highlight) k.tag("圆点标出能碰的东西",836,66,PaintKit.handwriting(25));
         if (a.story.here()==OFFICE&&!a.is(OPEN)&&!a.is(CALL)&&a.now-a.arrived>5600&&a.speech().isEmpty()
                 &&!a.highlight) k.tag("点击物件调查   ·   按住空格查看线索",W/2,873,PaintKit.handwriting(23));
     }

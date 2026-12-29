@@ -119,7 +119,7 @@ final class PostGame {
         view=next;frame=0;focus=-1;entered=now;until=0;selected=null;
         direct=false;portraitBack=false;
         switch (next) {
-            case COVER:art.prefetch("cover","office");break;
+            case COVER:menu=0;art.prefetch("cover","office");break;
             case LETTER:case DRAWER:case DESK:case CIRCULAR:art.prefetch("book");break;
             case PHOTO:art.prefetch("family","book");break;
             case END:score();break;
@@ -290,8 +290,14 @@ final class PostGame {
         else if ("send".equals(pressed)) pull=clamp(-dy/235);
     }
     private double lastX,lastY;
+    /** 松手之后从最后的角度完成这一圈，不让手柄突然跳回起点。 */
+    double rotation() {
+        if (motion!=Motion.WIND&&motion!=Motion.TURN) return turn;
+        double fullTurn=turn<-.04?-TAU:TAU;
+        return turn+(fullTurn-turn)*ease(progress);
+    }
     private double pointerAngle() {
-        return "wind".equals(pressed)?Math.atan2(my-620,mx-826):Math.atan2(my-707,mx-1037);
+        return "wind".equals(pressed)?Math.atan2(my-611,mx-821):Math.atan2(my-725,mx-1021);
     }
     void press(String id,boolean right) {
         if (busy()) return;
@@ -413,7 +419,7 @@ final class PostGame {
             case "sort":story.doEvent(RACK);open(View.CIRCULAR);break;
             case "glasses":open(View.DRAWER);break;
             case "specs":take(GLASSES,Item.SPECS,525,496,"镜腿上刻着两个字。梁舟。");break;
-            case "officeTime":say(is(WARM)?"晚上七点。再过三个小时，整个湖区都会停电。":"十点十分。那天，整个湖区一起停了电。");break;
+            case "officeTime":say(is(WARM)?"晚上七点。再过三个多小时，整个湖区都会停电。":"十点十分。那天，整个湖区一起停了电。");break;
             case "drawer":
                 if (!drawer) moving(Motion.DRAW,405);
                 else open(View.DESK);
@@ -422,6 +428,7 @@ final class PostGame {
             case "lamp":story.doEvent(LAMP);flash=now;
                 if (is(LAMP)) say(is(ORDER)?"那人在门口等我的回信。":"门后，站着一个人。");
                 break;
+            case "shadow":say(is(LAMP)?"光一亮，鱼的影子就变成了他的侧脸。":"它在朝门外游。玻璃的另一边，明明没有水。");break;
             case "window":say(is(BEAM)?"灯塔亮了。光落在渡口右边。":"湖面静得像张没冲洗的相纸。");break;
             case "boat":travel(BELOW);break;
             case "woods":travel(WOODS);break;
@@ -566,7 +573,7 @@ final class PostGame {
                 menu=(menu+length+(key==KeyEvent.VK_DOWN?1:-1))%length;
                 focus=menu;
             } else if (key==KeyEvent.VK_ENTER||key==KeyEvent.VK_SPACE) {
-                act(views.entries(this)[menu]);
+                act(views.entries(this)[focus<0?0:menu]);
             }
             return;
         }
